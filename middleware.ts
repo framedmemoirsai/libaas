@@ -5,10 +5,14 @@ const PUBLIC = ["/login", "/api/login", "/manifest.webmanifest", "/sw.js", "/ico
 
 export async function middleware(req: NextRequest) {
   const passcode = process.env.APP_PASSCODE;
-  if (!passcode) return NextResponse.next(); // lock is off (local dev)
-
   const { pathname } = req.nextUrl;
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(p))) return NextResponse.next();
+
+  if (!passcode) {
+    // a deployed copy with no lock would let anyone into the wardrobe and spend the API keys
+    if (process.env.VERCEL) return new NextResponse("Libaas is locked. Add APP_PASSCODE in this project's environment variables on Vercel, then redeploy.", { status: 503 });
+    return NextResponse.next(); // lock is off (local dev)
+  }
 
   const cookie = req.cookies.get(AUTH_COOKIE)?.value ?? "";
   if (cookie && safeEqual(cookie, await passcodeToken(passcode))) return NextResponse.next();

@@ -352,7 +352,7 @@ export function StyleTab({
           onClose={() => setOpen(false)}
           photo={persona.photo}
           pick={pick}
-          byline={offline || !pick.stylist ? `in ${first}’s style` : `${first} says`}
+          byline={offline || !pick.stylist ? `in ${first}’s style` : `${first}, AI stylist`}
           note={fallback ? (offline ? `Matched from ${first}’s style notes by the app.` : `${first} couldn’t be reached, so this is a safe pick from your clean clothes.`) : undefined}
           saved={saved}
           onSave={toggleSave}

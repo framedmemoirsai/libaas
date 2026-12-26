@@ -1,12 +1,12 @@
-// A folder drawn as a woven basket, wearing whatever stickers and doodles you give it.
+// A folder drawn as a small wardrobe, wearing whatever stickers and doodles you give it.
 import { useId } from "react";
 import { inkOn } from "@/lib/client";
 import type { FolderData, StickerKind } from "@/lib/folders";
 
-const HANDLE = "M36 70C36 2 124 2 124 70";
-const BODY = "M13 72H147L137 121Q134 134 119 134H41Q26 134 23 121Z";
-const LINER = "M16 68H144V80Q136 92 128 81Q120 93 112 81Q104 93 96 81Q88 93 80 81Q72 93 64 81Q56 93 48 81Q40 93 32 81Q24 92 16 80Z";
-const TILT = ["left-[17%] -rotate-[9deg]", "left-[36%] rotate-1", "left-[55%] rotate-[9deg]"];
+/** One door's carved arch, in the folder's 160 x 140 space; the second is the first moved across. */
+const ARCH = "M20 110V56A8 8 0 0 1 24 44A10 10 0 0 1 33 35C40 32 44 29 47 25C50 29 54 32 61 35A10 10 0 0 1 70 44A8 8 0 0 1 74 56V110Z";
+/** Where the two doors' arches sit, as percentages, for the looks seen through them. */
+const PANES = ["left-[12.5%]", "right-[12.5%]"];
 
 // each drawn in a 24 x 24 box; the white edge makes it read as a sticker
 const ART: Record<StickerKind, React.ReactNode> = {
@@ -64,72 +64,52 @@ export function StickerArt({ kind }: { kind: StickerKind }) {
   return <g stroke="#fff" strokeWidth="2.200" strokeLinejoin="round" style={{ paintOrder: "stroke" }}>{ART[kind]}</g>;
 }
 
-/** A folder is a woven basket: a liner in its colour, saved looks standing in it and a name tag
- *  hanging from the rim. */
+/** A folder is a little wardrobe: whitewashed wood washed in its colour, carved doors, brass
+ *  handles and a name plate. Saved looks show through the arches. */
 export function FolderArt({ folder, count, cards, selected }: { folder: FolderData; count: number; cards: React.ReactNode[]; selected?: string | null }) {
   const id = useId().replace(/:/g, "");
   const { color, pattern, name } = folder;
-  const weave = `url(#weave${id})`;
+  const wash = <span aria-hidden className="absolute inset-0 rounded-[inherit] opacity-60 mix-blend-multiply" style={{ background: color }} />;
+  const seen = cards.slice(-2).reverse();
   return (
-    <span className="relative block aspect-[8/7] w-full drop-shadow-[0_10px_9px_rgba(70,45,15,.26)]">
-      {/* handle, and the dark inside of the basket behind whatever stands in it */}
-      <svg viewBox="0 0 160 140" aria-hidden className="absolute inset-0 h-full w-full" fill="none">
-        <path d={HANDLE} stroke="#8a6534" strokeWidth="9" strokeLinecap="round" />
-        <path d={HANDLE} stroke="#d9b677" strokeWidth="6" strokeLinecap="round" />
-        <path d={HANDLE} stroke="#9c7640" strokeWidth="6" strokeDasharray="1.500 5" />
-        <ellipse cx="80" cy="71" rx="66" ry="9" fill="#6b4d27" />
-      </svg>
+    <span className="relative block aspect-[8/7] w-full drop-shadow-[0_10px_10px_rgba(60,40,25,.24)]">
+      {/* cornice, cabinet and feet */}
+      <span aria-hidden className="door-wood absolute left-[2%] right-[2%] top-[2%] isolate h-[9%] rounded-[5px] shadow-[inset_0_1px_0_#fff,inset_0_-2px_3px_rgba(60,40,25,.3)]">{wash}</span>
+      <span aria-hidden className="door-wood absolute bottom-[6%] left-[5%] right-[5%] top-[11%] isolate rounded-b-[7px] shadow-[inset_0_2px_5px_rgba(60,40,25,.25)]">{wash}</span>
+      {["left-[8%]", "right-[8%]"].map((side) => (
+        <span key={side} aria-hidden className={`absolute bottom-[1%] h-[5%] w-[9%] rounded-b-[4px] ${side}`} style={{ background: `color-mix(in srgb, ${color} 55%, #6e5638)` }} />
+      ))}
 
-      {cards.slice(0, 3).map((c, i) => (
-        <span key={i} aria-hidden className={`absolute top-[13%] block h-[52%] w-[29%] overflow-hidden rounded-[9px] border-2 border-white bg-[#f7f4ef] shadow-md ${TILT[cards.length === 1 ? 1 : i]}`}>
+      {seen.map((c, i) => (
+        <span key={i} aria-hidden className={`absolute top-[21%] block h-[58%] w-[31.5%] overflow-hidden rounded-t-[50%_32%] bg-[#f7f4ef] ${PANES[seen.length === 1 ? 0 : i]}`}>
           {c}
         </span>
       ))}
 
-      <svg viewBox="0 0 160 140" aria-hidden className="absolute inset-0 h-full w-full">
+      {/* the carving, white on the wood */}
+      <svg viewBox="0 0 160 140" aria-hidden className="door-carving absolute inset-0 h-full w-full overflow-visible" fill="none" stroke="#fffefb">
         <defs>
-          {/* two rows of rounded canes, the second offset by half: a basket weave */}
-          <linearGradient id={`cane${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#f0d9a8" />
-            <stop offset=".55" stopColor="#cfa766" />
-            <stop offset="1" stopColor="#97713c" />
-          </linearGradient>
-          <pattern id={`weave${id}`} width="16" height="12" patternUnits="userSpaceOnUse">
-            <rect width="16" height="12" fill="#8a6534" />
-            <rect x="-7" y=".4" width="14" height="5.300" rx="2.600" fill={`url(#cane${id})`} />
-            <rect x="9" y=".4" width="14" height="5.300" rx="2.600" fill={`url(#cane${id})`} />
-            <rect x="1" y="6.300" width="14" height="5.300" rx="2.600" fill={`url(#cane${id})`} />
-          </pattern>
-          <linearGradient id={`round${id}`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#3b2709" stopOpacity=".42" />
-            <stop offset=".3" stopColor="#3b2709" stopOpacity="0" />
-            <stop offset=".72" stopColor="#3b2709" stopOpacity="0" />
-            <stop offset="1" stopColor="#3b2709" stopOpacity=".42" />
-          </linearGradient>
           <pattern id={`p${id}`} width="10" height="10" patternUnits="userSpaceOnUse">
-            {pattern === "sequins" && <g fill="#fff" opacity=".55"><circle cx="2.500" cy="2.500" r="1.200" /><circle cx="7.500" cy="7.500" r="1.200" /></g>}
-            {pattern === "gingham" && <g fill="#fff" opacity=".28"><rect width="5" height="10" /><rect width="10" height="5" /></g>}
-            {pattern === "stripes" && <rect width="4" height="10" fill="#fff" opacity=".32" />}
+            {pattern === "sequins" && <g fill="#fff" stroke="none"><circle cx="2.500" cy="2.500" r="1" /><circle cx="7.500" cy="7.500" r="1" /></g>}
+            {pattern === "gingham" && <path d="M0 5H10M5 0V10" strokeWidth=".8" />}
+            {pattern === "stripes" && <path d="M5 0V10" strokeWidth="1.400" />}
           </pattern>
         </defs>
-        <path d={BODY} fill={weave} />
-        <path d={BODY} fill={`url(#round${id})`} />
-        {/* the rolled rim, twisted like rope */}
-        <rect x="9" y="64" width="142" height="13" rx="6.500" fill="#c49b5c" stroke="#7d5a2c" strokeWidth="1" />
-        {Array.from({ length: 17 }, (_, i) => (
-          <path key={i} d={`M${15 + i * 8} 76c1-5 3-9 8-11`} stroke="#8a6534" strokeWidth="1.600" fill="none" strokeLinecap="round" />
+        {[0, 66].map((x) => (
+          <g key={x} transform={`translate(${x} 0)`}>
+            <rect x="13" y="20" width="68" height="104" rx="3" strokeWidth="1.200" />
+            {pattern !== "gloss" && pattern !== "envelope" && !seen[x ? 1 : 0] && <path d={ARCH} fill={`url(#p${id})`} stroke="none" opacity=".8" />}
+            <path d={ARCH} strokeWidth="1.800" />
+          </g>
         ))}
-        {/* the cloth liner, folded over the rim */}
-        <path d={LINER} fill={color} />
-        <path d={LINER} fill={`url(#p${id})`} />
-        {pattern === "envelope" && <path d="M16 74H144" stroke="#fff" strokeOpacity=".7" strokeWidth="1.200" strokeDasharray="4 3" />}
-        <path d="M16 69H144" stroke="#fff" strokeOpacity=".5" strokeWidth="1.400" />
-        {/* the string the tag hangs on */}
-        <path d="M80 82V98" stroke="#5a3d1a" strokeWidth="1.200" />
-        <circle cx="80" cy="82" r="2.200" fill="#e9d3a0" stroke="#8a6a34" />
+        {pattern === "envelope" && <path d="M13 20 80 70 147 20" strokeWidth="1.200" />}
       </svg>
+      <span aria-hidden className="absolute bottom-[6%] left-1/2 top-[11%] w-px -translate-x-1/2 bg-[rgba(60,40,25,.35)] shadow-[1px_0_0_#fff]" />
+      {["left-[45.5%]", "right-[45.5%]"].map((side) => (
+        <span key={side} aria-hidden className={`absolute top-[46%] h-[15%] w-[3%] rounded-full bg-[linear-gradient(90deg,#8a6a34,#e9d3a0_45%,#8a6a34)] shadow-[2px_3px_3px_rgba(60,40,20,.45)] ${side}`} />
+      ))}
 
-      <span className="absolute bottom-[9%] left-[20%] right-[20%] rounded-[9px] border border-[#c9b08a] bg-[#fbf8f1] px-1 pb-0.5 pt-1 text-center text-ink shadow-[0_4px_7px_-2px_rgba(60,40,15,.5)]">
+      <span className="absolute bottom-[10%] left-[17%] right-[17%] rounded-[7px] border-[1.5px] border-[#b08a4a] bg-[#fbf8f1] px-1 py-0.5 text-center text-ink shadow-[0_3px_6px_-2px_rgba(60,40,20,.4)]">
         <span className="block truncate text-[15px] font-semibold leading-[18px]">{name || "Untitled"}</span>
         <span className="block text-[11px] leading-[13px] text-ink-soft">{count} {count === 1 ? "look" : "looks"}</span>
       </span>

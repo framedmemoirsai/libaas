@@ -6,7 +6,7 @@ A phone-first PWA that styles you every morning using **only clothes you own**. 
 
 ```bash
 npm install
-cp .env.example .env.local      # add your ANTHROPIC_API_KEY
+cp .env.example .env.local      # add your GROQ_API_KEY or ANTHROPIC_API_KEY
 npm run dev                     # http://localhost:3000
 ```
 

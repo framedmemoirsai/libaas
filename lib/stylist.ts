@@ -3,7 +3,8 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { Brief } from "./brief";
 import { callTool, MODELS, type ImageInput } from "./claude";
 import { colourReason, suggest } from "./suggest";
-import { fallbackPick, mirrorToolSchema, outfitToolSchema, validateMirror, validatePick } from "./guard";
+import { callGroq } from "./groq";
+import { cleanReasons, fallbackPick, ignoredWish, mirrorToolSchema, outfitToolSchema, validateMirror, validatePick, wornAlone } from "./guard";
 import { mirrorPrompt, stylistPrompt } from "./persona";
 import { firstName, type Persona } from "./personas";
 import type { Garment, Look, MirrorCheck, OutfitPick, Reason, SavedOutfit, Weather } from "./types";
@@ -65,6 +66,29 @@ export interface StyleRequest {
   brief?: Brief | null;
 }
 
+/** Asked of Groq on top of the usual rules: the lines for the "why this" card. */
+const WHY_RULES = `# MORE FOR THIS ANSWER
+- reasons: 3 or 4 short cards telling the user why this look, in your voice. Each has a kind (mood, colour, time, weather or note), a title of 1-3 words that says something (never just "colour" or "mood") and one sentence of at most 14 words. They don't count toward the word total.
+- Stick to the facts given: talk only about pieces in this look, their listed colour and cloth, and the weather in CONTEXT.
+- A gown is a whole outfit: if you choose one as the top, set bottom_id to "none" and never mention jeans or any bottom.
+- If they asked you something, answer it in opening_line.`;
+
+const REASONS_SCHEMA = {
+  type: "array",
+  items: {
+    type: "object",
+    properties: { kind: { type: "string" }, title: { type: "string" }, text: { type: "string" } },
+    required: ["title", "text"],
+  },
+};
+
+/** Lets the answer say "none" under a gown. */
+function allowNoBottom<T extends { properties: object }>(schema: T) {
+  const properties = schema.properties as ReturnType<typeof outfitToolSchema>["properties"];
+  const look = properties.look;
+  return { ...schema, properties: { ...properties, look: { ...look, properties: { ...look.properties, bottom_id: { type: "string", enum: [...look.properties.bottom_id.enum, "none"] } } } } };
+}
+
 /**
  * Without a key there is no stylist to choose, so take turns through the wardrobe: the newest
  * pieces first, then, each time you ask again, the next one in every slot. A gown is worn alone.
@@ -89,7 +113,9 @@ export async function stylePick(req: StyleRequest, persona: Persona, closet: Gar
   const lately = new Set(worn.flatMap((o) => [o.look.top_id, o.look.bottom_id, o.look.shoes_id]).filter((id): id is string => !!id));
   const matched = () => (req.brief ? suggest(closet, persona, req.brief, lately, weather) : null);
 
-  if (!process.env.ANTHROPIC_API_KEY) {
+  // Groq answers when its key is set, otherwise Claude when its key is
+  const groq = !!process.env.GROQ_API_KEY;
+  if (!groq && !process.env.ANTHROPIC_API_KEY) {
     const answered = matched();
     if (answered) return { pick: { ...answered, stylist: persona.name }, guarded: [], fallback: true, offline: true };
     const pick = nextPick(closet, req.currentLook, target);
@@ -110,7 +136,7 @@ export async function stylePick(req: StyleRequest, persona: Persona, closet: Gar
   ];
 
   const messages: Anthropic.MessageParam[] = [];
-  for (const turn of req.history.slice(-4)) {
+  for (const turn of req.history.slice(groq ? -2 : -4)) {
     if (!turn || typeof turn !== "object" || !turn.pick) continue;
     const said = typeof turn.request === "string" && turn.request.trim() ? turn.request.slice(0, 600) : "Style me.";
     messages.push({ role: "user", content: said });
@@ -134,6 +160,7 @@ export async function stylePick(req: StyleRequest, persona: Persona, closet: Gar
     input_schema: schema,
   };
 
+  const withReasons = { ...schema, properties: { ...schema.properties, reasons: REASONS_SCHEMA }, required: [...schema.required, "reasons"] };
   let lastErrors: string[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     const msgs =
@@ -147,13 +174,37 @@ export async function stylePick(req: StyleRequest, persona: Persona, closet: Gar
               content: `Your last answer failed the closet check: ${lastErrors.join("; ")}. Use only IDs from AVAILABLE CLOSET in the right slots and answer again.`,
             },
           ];
-    const raw = await callTool({ model: MODELS.rich, system, messages: msgs, tool });
+    let raw: unknown;
+    if (groq) {
+      try {
+        raw = await callGroq({
+          system: `${system.map((b) => b.text).join("\n\n")}\n\n${WHY_RULES}`,
+          messages: msgs.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content) })),
+          tool: { ...tool, input_schema: allowNoBottom(withReasons) },
+        });
+      } catch (err) {
+        console.warn("Groq unavailable", err);
+        break; // still dress them, below
+      }
+    } else {
+      raw = await callTool({ model: MODELS.rich, system, messages: msgs, tool });
+    }
     const result = validatePick(raw, closet);
-    if (result.ok) return { pick: { ...result.pick, stylist: persona.name }, guarded: result.warnings, fallback: false };
-    lastErrors = result.errors;
-    console.warn("ID guard rejected pick", lastErrors);
+    if (!result.ok) {
+      lastErrors = result.errors;
+    } else {
+      const wish = ignoredWish(result.pick.look, req.brief, closet);
+      if (!wish) {
+        const reasons = cleanReasons((raw as { reasons?: unknown }).reasons);
+        const pick = wornAlone({ ...result.pick, ...(reasons.length ? { reasons } : {}) }, closet);
+        return { pick: { ...pick, stylist: persona.name }, guarded: result.warnings, fallback: false };
+      }
+      lastErrors = [wish];
+    }
+    console.warn("Closet check rejected pick", lastErrors);
   }
-  return { pick: { ...(matched() ?? fallbackPick(closet, target)), stylist: persona.name }, guarded: lastErrors, fallback: true };
+  const safe = matched() ?? (req.currentLook ? nextPick(closet, req.currentLook, target) : fallbackPick(closet, target));
+  return { pick: { ...wornAlone(safe, closet), stylist: persona.name }, guarded: lastErrors, fallback: true };
 }
 
 export async function mirrorCheck(image: ImageInput, persona: Persona, closet: Garment[], note: string): Promise<MirrorCheck> {

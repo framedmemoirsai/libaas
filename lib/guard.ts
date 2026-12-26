@@ -3,7 +3,8 @@
  * but we never trust that alone: every ID is re-checked against the live closet before the
  * app shows anything. Pure functions, no server imports, so they're unit-testable.
  */
-import { SLOTS, type Category, type Garment, type Look, type MirrorCheck, type OutfitPick, type Slot } from "./types";
+import { WEAR, type Brief } from "./brief";
+import { SLOTS, type Category, type Garment, type Look, type MirrorCheck, type OutfitPick, type Reason, type Slot } from "./types";
 
 export function available(closet: Garment[]) {
   return closet.filter((g) => !g.in_laundry);
@@ -99,7 +100,8 @@ export function validatePick(raw: unknown, closet: Garment[]): GuardResult {
   };
 
   const top_id = need("top_id", "top", look.top_id);
-  const bottom_id = need("bottom_id", "bottom", look.bottom_id);
+  const gown = !!top_id && byId.get(top_id)?.fit?.cut === "gown";
+  const bottom_id = gown ? "" : need("bottom_id", "bottom", look.bottom_id);
   const layer_id = need("layer_id", "layer", look.layer_id, true);
   const hasShoes = available(closet).some((g) => g.category === "shoes");
   const shoes_id = need("shoes_id", "shoes", look.shoes_id, !hasShoes);
@@ -144,6 +146,46 @@ export function validatePick(raw: unknown, closet: Garment[]): GuardResult {
       closet_wish: textOrNull(r.closet_wish, 160),
     },
   };
+}
+
+const KINDS: Reason["kind"][] = ["mood", "colour", "time", "weather", "note"];
+
+/** The model's "why this" lines, trimmed to what the card can show. */
+export function cleanReasons(input: unknown): Reason[] {
+  return (Array.isArray(input) ? input : [])
+    .map((r) => {
+      const o = (r ?? {}) as Record<string, unknown>;
+      return { kind: KINDS.find((k) => k === o.kind) ?? "note", title: text(o.title, 30).toLowerCase(), text: text(o.text, 120) };
+    })
+    .filter((r) => r.text)
+    .slice(0, 5);
+}
+
+const UNDER = /\b(jeans|denim|trousers?|pants|bottoms?)\b/i;
+
+/** A gown is a whole outfit: nothing goes under it, and no advice may talk as if something did. */
+export function wornAlone(pick: OutfitPick, closet: Garment[]): OutfitPick {
+  if (closet.find((g) => g.id === pick.look.top_id)?.fit?.cut !== "gown") return pick;
+  return {
+    ...pick,
+    look: { ...pick.look, bottom_id: "" },
+    backup_swap: pick.backup_swap?.slot === "bottom" ? null : pick.backup_swap,
+    ...(pick.reasons ? { reasons: pick.reasons.filter((r) => !UNDER.test(`${r.title} ${r.text}`)) } : {}),
+    opening_line: UNDER.test(pick.opening_line) ? "Let the gown do all the talking." : pick.opening_line,
+    why_it_works: UNDER.test(pick.why_it_works) ? "The gown is a whole outfit on its own." : pick.why_it_works,
+    finish_tip: UNDER.test(pick.finish_tip) ? "Keep the jewellery to one piece and let the gown move." : pick.finish_tip,
+  };
+}
+
+/** Says what was asked for if the look leaves it out, though the wardrobe has one. */
+export function ignoredWish(look: Look, brief: Brief | null | undefined, closet: Garment[]): string | null {
+  if (!brief?.wear || brief.wear === "Anything") return null;
+  const wish = WEAR[brief.wear];
+  const fits = (g: Garment) => g.category === wish.category && wish.match.test(g.name);
+  if (!available(closet).some(fits)) return null;
+  const worn = closet.find((g) => g.id === look[`${wish.category}_id`]);
+  const gown = closet.find((g) => g.id === look.top_id)?.fit?.cut === "gown";
+  return worn && fits(worn) && !(brief.wear === "Jeans" && gown) ? null : `they asked to wear ${brief.wear.toLowerCase()}, so include one`;
 }
 
 /**

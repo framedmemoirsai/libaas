@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fallbackPick, outfitToolSchema, validateMirror, validatePick, ClosetTooThin } from "../lib/guard";
+import { cleanReasons, wornAlone, fallbackPick, outfitToolSchema, validateMirror, validatePick, ClosetTooThin } from "../lib/guard";
 import type { Garment } from "../lib/types";
 
 const g = (id: string, category: Garment["category"], extra: Partial<Garment> = {}): Garment => ({
@@ -95,4 +95,23 @@ test("mirror check strips unknown swap ids", () => {
   const m = validateMirror({ verdict_line: "Sharp", what_works: ["Collar"], adjustments: [{ tip: "Try the bandi", swap_garment_id: "g_cream_bandi" }, { tip: "Gold chain", swap_garment_id: "g_gold_chain" }] }, closet);
   assert.equal(m.adjustments[0].swap_garment_id, "g_cream_bandi");
   assert.equal(m.adjustments[1].swap_garment_id, null);
+});
+
+test("reasons are tidied, and a gown is worn alone", () => {
+  assert.deepEqual(cleanReasons([{ kind: "colour", title: "Deep Blue", text: "It carries the night." }, { kind: "vibes", text: "Fine." }, { title: "empty" }]), [
+    { kind: "colour", title: "deep blue", text: "It carries the night." },
+    { kind: "note", title: "", text: "Fine." },
+  ]);
+  assert.deepEqual(cleanReasons("nope"), []);
+});
+
+test("advice about a gown never talks about jeans under it", () => {
+  const gown = { id: "g", fit: { cut: "gown" } } as unknown as Garment;
+  const out = wornAlone(
+    { mode: "outfit_pick", opening_line: "Shine.", look: { top_id: "g", bottom_id: "b", layer_id: null, shoes_id: null, accessory_ids: [] }, backup_swap: null, why_it_works: "Deep blue.", finish_tip: "Tuck the hem into the bootcut jeans.", follow_up_question: null, closet_wish: null, reasons: [{ kind: "note", title: "hero", text: "Gown over jeans." }, { kind: "colour", title: "deep blue", text: "It carries the night." }] },
+    [gown],
+  );
+  assert.equal(out.look.bottom_id, "");
+  assert.deepEqual(out.reasons?.map((r) => r.title), ["deep blue"]);
+  assert.doesNotMatch(out.finish_tip, /jeans/);
 });
