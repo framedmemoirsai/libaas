@@ -1,4 +1,5 @@
 "use client";
+import { DEMO, demoApi } from "./demo";
 import type { Garment } from "./types";
 
 /** Resize + compress a camera photo in the browser before upload (blueprint: 1024px WebP). */
@@ -23,6 +24,15 @@ export async function compressImage(file: File, maxSide = 1024, quality = 0.82):
 }
 
 export async function api<T>(url: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+  // the frontend-only copy keeps the wardrobe in the browser
+  if (DEMO) {
+    const local = await demoApi(url, init?.method ?? "GET", init?.json, send);
+    if (local !== undefined) return local as T;
+  }
+  return send<T>(url, init);
+}
+
+async function send<T>(url: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const res = await fetch(url, {
     ...init,
     headers: init?.json !== undefined ? { "content-type": "application/json" } : init?.headers,
@@ -36,8 +46,8 @@ export async function api<T>(url: string, init?: RequestInit & { json?: unknown 
   return data as T;
 }
 
-export function photoUrl(g: Pick<Garment, "id" | "updated_at">) {
-  return `/api/closet/${g.id}/photo?v=${encodeURIComponent(g.updated_at)}`;
+export function photoUrl(g: Pick<Garment, "id" | "updated_at" | "photo">) {
+  return g.photo ?? `/api/closet/${g.id}/photo?v=${encodeURIComponent(g.updated_at)}`;
 }
 
 /** Pick dark or light text for a swatch. */

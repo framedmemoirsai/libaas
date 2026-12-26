@@ -1,0 +1,167 @@
+{
+ "garments": [
+  {
+   "fit": {
+    "cut": "wide-jeans",
+    "a": "/demo/g_blue_wide_leg_jeans_517c-a.jpg",
+    "b": "/demo/g_blue_wide_leg_jeans_517c-b.jpg"
+   },
+   "id": "g_blue_wide_leg_jeans_517c",
+   "name": "blue wide-leg jeans",
+   "category": "bottom",
+   "color_name": "blue",
+   "color_hex": "#26476A",
+   "fabric_class": "denim",
+   "pattern": "solid",
+   "formality": 2,
+   "season": "all",
+   "notes": "ankle length",
+   "in_laundry": false,
+   "has_photo": true,
+   "updated_at": "2026-12-26T11:50:53.961Z",
+   "photo": "/demo/g_blue_wide_leg_jeans_517c.jpg"
+  },
+  {
+   "fit": {
+    "cut": "bootcut-jeans",
+    "a": "/demo/g_dark_indigo_bootcut_jeans_7cd1-a.jpg",
+    "b": "/demo/g_dark_indigo_bootcut_jeans_7cd1-b.jpg"
+   },
+   "id": "g_dark_indigo_bootcut_jeans_7cd1",
+   "name": "dark indigo bootcut jeans",
+   "category": "bottom",
+   "color_name": "dark indigo",
+   "color_hex": "#33363E",
+   "fabric_class": "denim",
+   "pattern": "faded",
+   "formality": 2,
+   "season": "all",
+   "notes": "",
+   "in_laundry": false,
+   "has_photo": true,
+   "updated_at": "2026-12-26T11:50:54.555Z",
+   "photo": "/demo/g_dark_indigo_bootcut_jeans_7cd1.jpg"
+  },
+  {
+   "fit": {
+    "cut": "straight-jeans",
+    "a": "/demo/g_light_blue_straight_jeans_f101-a.jpg",
+    "b": "/demo/g_light_blue_straight_jeans_f101-b.jpg"
+   },
+   "id": "g_light_blue_straight_jeans_f101",
+   "name": "light blue straight jeans",
+   "category": "bottom",
+   "color_name": "light blue",
+   "color_hex": "#8F9CB6",
+   "fabric_class": "denim",
+   "pattern": "washed",
+   "formality": 2,
+   "season": "all",
+   "notes": "high waist",
+   "in_laundry": false,
+   "has_photo": true,
+   "updated_at": "2026-12-26T12:34:46.554Z",
+   "photo": "/demo/g_light_blue_straight_jeans_f101.jpg"
+  },
+  {
+   "fit": {
+    "cut": "wide-jeans",
+    "a": "/demo/g_ripped_wide_jeans_44bf-a.jpg",
+    "b": "/demo/g_ripped_wide_jeans_44bf-b.jpg"
+   },
+   "id": "g_ripped_wide_jeans_44bf",
+   "name": "ripped wide jeans",
+   "category": "bottom",
+   "color_name": "washed blue",
+   "color_hex": "#62707A",
+   "fabric_class": "denim",
+   "pattern": "ripped",
+   "formality": 2,
+   "season": "all",
+   "notes": "",
+   "in_laundry": false,
+   "has_photo": true,
+   "updated_at": "2026-12-26T12:37:09.729Z",
+   "photo": "/demo/g_ripped_wide_jeans_44bf.jpg"
+  },
+  {
+   "id": "g_nude_strappy_heels_964f",
+   "name": "nude strappy heels",
+   "category": "shoes",
+   "color_name": "nude",
+   "color_hex": "#AC8171",
+   "fabric_class": "other",
+   "pattern": "solid",
+   "formality": 3,
+   "season": "all",
+   "notes": "slim heel",
+   "in_laundry": false,
+   "has_photo": true,
+   "updated_at": "2026-12-26T11:50:54.293Z",
+   "photo": "/demo/g_nude_strappy_heels_964f.jpg"
+  },
+  {
+   "fit": {
+    "cut": "gown",
+    "a": "/demo/g_blue_embellished_gown_f9aa-a.jpg",
+    "b": "/demo/g_blue_embellished_gown_f9aa-b.jpg"
+   },
+   "id": "g_blue_embellished_gown_f9aa",
+   "name": "blue embellished gown",
+   "category": "top",
+   "color_name": "teal blue",
+   "color_hex": "#12395A",
+   "fabric_class": "synthetic",
+   "pattern": "gold beadwork",
+   "formality": 5,
+   "season": "all",
+   "notes": "beaded bodice, ruffled bell sleeves, layered skirt",
+   "in_laundry": false,
+   "has_photo": true,
+   "updated_at": "2026-12-26T12:37:09.383Z",
+   "photo": "/demo/g_blue_embellished_gown_f9aa.jpg"
+  },
+  {
+   "fit": {
+    "cut": "shirt",
+    "a": "/demo/g_brown_drawstring_sleeve_shir_fc83-a.jpg",
+    "b": "/demo/g_brown_drawstring_sleeve_shir_fc83-b.jpg"
+   },
+   "id": "g_brown_drawstring_sleeve_shir_fc83",
+   "name": "brown drawstring-sleeve shirt",
+   "category": "top",
+   "color_name": "brown",
+   "color_hex": "#5C342C",
+   "fabric_class": "synthetic",
+   "pattern": "solid",
+   "formality": 3,
+   "season": "all",
+   "notes": "button front, collar, ruched sleeves with ties",
+   "in_laundry": false,
+   "has_photo": true,
+   "updated_at": "2026-12-26T12:34:46.919Z",
+   "photo": "/demo/g_brown_drawstring_sleeve_shir_fc83.jpg"
+  },
+  {
+   "fit": {
+    "cut": "kurta",
+    "a": "/demo/g_maroon_block_print_kurta_8f77-a.jpg",
+    "b": "/demo/g_maroon_block_print_kurta_8f77-b.jpg"
+   },
+   "id": "g_maroon_block_print_kurta_8f77",
+   "name": "maroon block-print kurti",
+   "category": "top",
+   "color_name": "maroon",
+   "color_hex": "#5E2A2E",
+   "fabric_class": "cotton",
+   "pattern": "floral block print",
+   "formality": 3,
+   "season": "all",
+   "notes": "knee length, three-quarter sleeves, tassel ties, side slits",
+   "in_laundry": false,
+   "has_photo": true,
+   "updated_at": "2026-12-26T13:11:40.960Z",
+   "photo": "/demo/g_maroon_block_print_kurta_8f77.jpg"
+  }
+ ]
+}

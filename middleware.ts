@@ -9,8 +9,10 @@ export async function middleware(req: NextRequest) {
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(p))) return NextResponse.next();
 
   if (!passcode) {
-    // a deployed copy with no lock would let anyone into the wardrobe and spend the API keys
-    if (process.env.VERCEL) return new NextResponse("Libaas is locked. Add APP_PASSCODE in this project's environment variables on Vercel, then redeploy.", { status: 503 });
+    // A deployed copy with a database or API keys needs a lock, or anyone could get in and spend
+    // them. The frontend-only copy holds neither, so it stays open.
+    const { DATABASE_URL, GROQ_API_KEY, ANTHROPIC_API_KEY, ELEVENLABS_API_KEY } = process.env;
+    if (process.env.VERCEL && (DATABASE_URL || GROQ_API_KEY || ANTHROPIC_API_KEY || ELEVENLABS_API_KEY)) return new NextResponse("Libaas is locked. Add APP_PASSCODE in this project's environment variables on Vercel, then redeploy.", { status: 503 });
     return NextResponse.next(); // lock is off (local dev)
   }
 

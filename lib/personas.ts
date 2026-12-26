@@ -140,6 +140,9 @@ export const PERSONAS: Persona[] = [
   },
 ];
 
+// without the photo files, each screen shows its own fallback art instead of a broken picture
+if (process.env.NEXT_PUBLIC_NO_STYLIST_PHOTOS) for (const p of PERSONAS) delete p.photo;
+
 export const DEFAULT_PERSONA_ID = "manish";
 
 export type StylistChoice = { id: string } | { custom: string };

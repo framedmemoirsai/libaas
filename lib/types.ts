@@ -36,6 +36,8 @@ export interface Garment {
   notes: string;
   in_laundry: boolean;
   has_photo: boolean;
+  /** A ready picture address, when the photo isn't served by the database. */
+  photo?: string;
   updated_at: string;
   /** Cloth cut from the garment's photo and the shape it is worn as. `a`/`b` are image
    *  URLs: body and sleeve, or left and right leg for jeans. A long kurta's body image
