@@ -1,0 +1,199 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bodoni-moda/opsz.css";
+@import "@fontsource-variable/bodoni-moda/opsz-italic.css";
+@import "./studio.css";
+
+/* Warm ivory walls and white cards, warm ink for words, the logo's maroon for anything you press. */
+@theme {
+  --color-snow: #fffdf9;
+  --color-linen: #f5f0e8;
+  --color-frost: #eee8de;
+  --color-line: #e6ddd0;
+  --color-ink: #2b1e1d;
+  --color-ink-soft: #6f605b;
+  --color-red: #5e1f2c;
+  --color-claret: #43141f;
+  --color-red-soft: #f3e2e0;
+  --color-danger: #b3261e;
+  --color-nav: #5e1f2c;
+
+  /* names used by components written before the redesign */
+  --color-paper: #fffdf9;
+  --color-card: #f5f0e8;
+  --color-gold: #2b1e1d;
+  --color-gold-soft: #efe4cf;
+
+  --font-sans: "Bodoni Moda Variable", Didot, Georgia, serif;
+  --font-display: "Bodoni Moda Variable", Didot, Georgia, serif;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--color-linen);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: 500; /* keeps Bodoni's fine strokes legible at small sizes */
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* the "Why this" panel speaks in italic */
+.said { font-style: italic; }
+
+/* The current tab's name, in the logo's lettering. */
+.nav-label { font-size: 17px; font-weight: 600; line-height: 1; text-transform: lowercase; white-space: nowrap; }
+
+/* Headings */
+.voice { font-weight: 600; letter-spacing: -0.005em; line-height: 1.15; }
+.voice-sm { font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; }
+
+/* The frosted control used for every button floating over the stage. */
+.glass {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 6px 16px -8px rgba(0, 0, 0, 0.22);
+}
+
+.pt-safe { padding-top: env(safe-area-inset-top); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-red);
+  outline-offset: 2px;
+}
+
+/* Fabric weaves for colour swatches when a garment has no photo. */
+.fab-linen { background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.14) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0,0,0,.07) 0 1px, transparent 1px 4px); }
+.fab-cotton { background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.08) 0 1px, transparent 1px 2px); }
+.fab-denim { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.12) 0 1px, transparent 1px 3px), repeating-linear-gradient(-45deg, rgba(0,0,0,.08) 0 1px, transparent 1px 5px); }
+.fab-silk { background-image: linear-gradient(120deg, rgba(255,255,255,.28), transparent 35%, rgba(255,255,255,.18) 60%, transparent 80%); }
+.fab-khadi { background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.07) 0 2px, transparent 2px 4px), repeating-linear-gradient(90deg, rgba(255,255,255,.1) 0 1px, transparent 1px 3px); }
+.fab-wool, .fab-knit { background-image: repeating-linear-gradient(60deg, rgba(255,255,255,.1) 0 2px, transparent 2px 5px), repeating-linear-gradient(-60deg, rgba(0,0,0,.06) 0 2px, transparent 2px 5px); }
+.fab-leather { background-image: radial-gradient(rgba(255,255,255,.22), transparent 60%); }
+
+/* Motion only where it answers an action: the dress-me sweep and sheet reveals. */
+@keyframes sweepbar { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
+@keyframes pulse-soft { 50% { opacity: .45; } }
+.shimmer { animation: pulse-soft 1.2s ease-in-out infinite; }
+@keyframes reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.reveal { animation: reveal .3s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Opening screen */
+.splash-door { position: absolute; top: 0; bottom: 0; width: 50%; overflow: hidden; transition: transform .8s cubic-bezier(.7,0,.25,1); }
+.splash-door-left { left: 0; }
+.splash-door-right { right: 0; }
+.splash-open .splash-door-left { transform: translateX(-101%); }
+.splash-open .splash-door-right { transform: translateX(101%); }
+/* as wide as the whole screen, so the two halves line up while the doors are shut */
+.splash-face { position: absolute; top: 0; bottom: 0; width: 200%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.splash-door-left .splash-face { left: 0; }
+.splash-door-right .splash-face { right: 0; }
+/* each leaf's edges catch the light; the gap between them is broken where the logo sits */
+.splash-door::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 2px 0 rgba(255,255,255,.9), inset 0 -2px 6px rgba(70,45,35,.16); }
+.splash-door::after { content: ""; position: absolute; top: 0; bottom: 0; z-index: 1; width: 14px; mask-image: linear-gradient(#000 30%, transparent 37%, transparent 61%, #000 68%); }
+.splash-door-left::after { right: 0; border-right: 1px solid rgba(70,45,35,.34); background: linear-gradient(90deg, transparent, rgba(70,45,35,.14)); }
+.splash-door-right::after { left: 0; border-left: 1px solid #fff; background: linear-gradient(270deg, transparent, rgba(70,45,35,.09)); }
+/* white-on-white relief: lit from the upper left, shaded below. The shadows sit on the unmirrored
+   wrapper, so both doors are lit from the same side. */
+.door-carving { filter: drop-shadow(-1px -1px 0 #fff) drop-shadow(0 0 .7px rgba(110,90,66,.4)) drop-shadow(1.5px 2px 1.5px rgba(110,90,66,.3)); opacity: .92; }
+/* brushed brass bar handles, standing just off the wood */
+.splash-handle { position: absolute; z-index: 2; top: 63%; height: 16%; width: 9px; border-radius: 6px; background: repeating-linear-gradient(0deg, rgba(255,255,255,.22) 0 1px, rgba(90,60,20,.08) 1px 2px, transparent 2px 3px), linear-gradient(90deg, #8a6a34, #e9d3a0 45%, #b08a4a 75%, #7c5e2c); box-shadow: 6px 9px 10px -4px rgba(60,40,20,.45); }
+.splash-door-left .splash-handle { right: 17px; }
+.splash-door-right .splash-handle { left: 17px; }
+/* Every piece is styled as it ends up and animates in, so reduced motion simply shows the logo. */
+.splash-foot { transform-box: fill-box; transform-origin: center; animation: splash-foot .25s ease-out both; }
+.splash-pen { stroke-dasharray: 1 2; animation: splash-pen .85s .15s cubic-bezier(.55,.05,.3,1) both; }
+.splash-letter { animation: splash-letter .45s cubic-bezier(.2,.7,.2,1) both; }
+.splash-dot { transform-box: fill-box; transform-origin: center bottom; animation: splash-dot .6s 1.3s both; }
+.splash-caption { animation: splash-fade .5s 1.5s ease-out both; }
+.splash-sew { stroke-dasharray: 1 2; animation: splash-pen 1.5s .1s cubic-bezier(.45,.05,.35,1) both; }
+.splash-bloom { animation: splash-fade .7s 1.1s ease-out both; }
+.splash-track { display: block; width: 120px; height: 3px; border-radius: 3px; background: var(--color-line); overflow: hidden; }
+.splash-track span { display: block; width: 36%; height: 100%; border-radius: 3px; background: #e8494a; animation: sweepbar 1.3s ease-in-out infinite; }
+@keyframes splash-foot { from { transform: scaleX(0); } }
+/* offset just past the start, so the round cap does not show before the pen moves */
+@keyframes splash-pen { from { stroke-dashoffset: 1.05; } to { stroke-dashoffset: 0; } }
+@keyframes splash-letter { from { opacity: 0; transform: translateY(170px); } }
+@keyframes splash-dot {
+  0% { opacity: 0; transform: translateY(-900px); animation-timing-function: cubic-bezier(.5,0,1,.6); }
+  15% { opacity: 1; }
+  55% { transform: translateY(0) scale(1.22, .76); animation-timing-function: ease-out; }
+  75% { transform: translateY(-150px) scale(.95, 1.05); animation-timing-function: ease-in; }
+  90% { transform: translateY(0) scale(1.07, .93); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes splash-fade { from { opacity: 0; } }
+
+/* Ambient: the window light breathes and the labels float. */
+.studio-light { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.45) 48%, transparent 66%); background-size: 260% 100%; animation: light-drift 14s ease-in-out infinite alternate; }
+@keyframes light-drift { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.float { animation: float 4.5s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-5px); } }
+
+/* Wardrobe curtains, painted by components/Curtains.tsx over everything above the navbar. */
+.curtains { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% - 82px - env(safe-area-inset-bottom)); z-index: 30; pointer-events: none; }
+
+/* Clothes on the Add screen's rail stir a little. */
+.hang { transform-origin: top center; animation: hang 4.2s ease-in-out infinite; }
+@keyframes hang { 0%, 100% { transform: rotate(1.4deg); } 50% { transform: rotate(-1.4deg); } }
+
+/* A tab's page slides in from the side you are heading to. */
+.page-in { animation: page-in .44s cubic-bezier(.22,1,.36,1) both; }
+@keyframes page-in { from { opacity: 0; transform: translateX(var(--from, 24px)); } }
+
+/* Folds of silk in the stylist's own colour, for cards without a photo. */
+.silk { background:
+  repeating-linear-gradient(104deg, transparent 0, rgba(255,255,255,.2) 16px, rgba(0,0,0,.2) 34px, transparent 52px),
+  repeating-linear-gradient(77deg, transparent 0 38px, rgba(255,255,255,.09) 61px, rgba(0,0,0,.08) 80px, transparent 97px),
+  radial-gradient(120% 80% at 30% 0%, rgba(255,255,255,.22), transparent 60%); }
+
+/* The "why this" card rises from the bottom, and its lines follow one by one. */
+.why-back { animation: why-fade .3s ease-out both; }
+.why-rise { animation: why-rise .6s cubic-bezier(.2,.9,.25,1) both; }
+.why-line { animation: why-line .45s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes why-fade { from { opacity: 0; } }
+@keyframes why-rise { from { transform: translateY(108%); } }
+@keyframes why-line { from { opacity: 0; transform: translateY(14px); } }
+
+/* The greeting's lines arrive one by one, timed to the doors opening. */
+.greet-line { animation: why-line .7s .8s cubic-bezier(.2,.8,.2,1) both; }
+
+/* Micro-interactions */
+button { transition: scale .16s ease, background-color .2s ease, color .2s ease, opacity .2s ease; }
+button:not(:disabled):active { scale: .93; }
+.dial:focus { outline: none; }
+.dial:focus-visible .rail { border-color: var(--color-nav); }
+.pop { animation: pop .42s cubic-bezier(.3,1.5,.5,1) both; }
+@keyframes pop { from { scale: .55; opacity: 0; } }
+
+/* Date header: dark lettering straight on the white wall. */
+.date-head { padding-top: 14px; padding-bottom: 8px; }
+@media (max-height: 760px) {
+  .date-head { padding-top: 6px; padding-bottom: 0; }
+}
+/* Short phones: give the figure the room. */
+@media (max-height: 760px) {
+  .looks-row { zoom: .8; }
+}
+
+/* the mic while it is listening */
+@keyframes mic-ring { 0% { box-shadow: 0 0 0 0 rgba(20, 30, 50, .28); } 100% { box-shadow: 0 0 0 18px rgba(20, 30, 50, 0); } }
+.listening { animation: mic-ring 1.2s ease-out infinite; }
+
+/* the squared cream paper behind Saved */
+.graph-paper {
+  background-color: #f8f4ee;
+  background-image: linear-gradient(rgba(120, 100, 70, .09) 1px, transparent 1px), linear-gradient(90deg, rgba(120, 100, 70, .09) 1px, transparent 1px);
+  background-size: 34px 34px;
+  background-attachment: local;
+}
