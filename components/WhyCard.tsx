@@ -1,5 +1,5 @@
 "use client";
-// "Why this": a maroon and gold card that rises from the bottom and gives the reasons, in short
+// "Why this": a maroon card that rises from the bottom and gives the reasons, in short
 // lines with icons. It shows no clothes: those are already on the figure behind it.
 
 import { useEffect, useRef, useState } from "react";
@@ -34,7 +34,7 @@ function Glyph({ name, size = 20 }: { name: keyof typeof PATHS; size?: number })
 /** A blink of silence, to unlock the player. */
 const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
-const round = "flex h-12 w-12 items-center justify-center rounded-full border border-[#c9a45c] text-[#f0d99b] transition-transform active:scale-90";
+const round = "flex h-11 w-11 items-center justify-center rounded-full bg-white/[.08] text-[#f0d99b] transition-transform active:scale-90";
 
 export function WhyCard({ open, onClose, photo, pick, byline, note, saved, onSave, onOpinion, onAsk, children }: {
   open: boolean;
@@ -81,7 +81,8 @@ export function WhyCard({ open, onClose, photo, pick, byline, note, saved, onSav
 
   if (!open) return null;
   // older picks only have a paragraph: give each sentence its own line
-  const reasons: Reason[] = pick.reasons?.length ? pick.reasons : pick.why_it_works.split(/(?<=[.!?])\s+/).filter(Boolean).map((text) => ({ kind: "note", title: "", text }));
+  // three at most: more than that stops reading as a reason and starts reading as a list
+  const reasons: Reason[] = (pick.reasons?.length ? pick.reasons : pick.why_it_works.split(/(?<=[.!?])\s+/).filter(Boolean).map((text): Reason => ({ kind: "note", title: "", text }))).slice(0, 3);
 
   /** The device's own voice, sentence by sentence. */
   function sayOnDevice(lines: string[]) {
@@ -132,7 +133,7 @@ export function WhyCard({ open, onClose, photo, pick, byline, note, saved, onSav
     <div className="why-back fixed inset-0 z-[55] flex flex-col justify-end bg-[rgba(30,8,12,.5)]" onClick={onClose}>
       <div role="dialog" aria-label="Why this works" className="why-rise relative mx-auto w-full max-w-[520px]" onClick={(e) => e.stopPropagation()}>
         {/* the stylist, crowning the card */}
-        <span className="absolute left-1/2 top-0 z-10 flex h-[76px] w-[76px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full bg-[#fbf8f1] text-[#5e1f2c] shadow-[0_0_0_2px_#c9a45c,0_0_0_6px_#4a1420,0_0_0_7px_#c9a45c,0_10px_22px_rgba(0,0,0,.35)]">
+        <span className="absolute left-1/2 top-0 z-10 flex h-[76px] w-[76px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full bg-[#fbf8f1] text-[#5e1f2c] shadow-[0_0_0_2px_#c9a45c,0_10px_22px_rgba(0,0,0,.35)]">
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photo} alt="" className="h-full w-full object-cover object-top" />
@@ -141,65 +142,53 @@ export function WhyCard({ open, onClose, photo, pick, byline, note, saved, onSav
           )}
         </span>
 
-        <div className="max-h-[90dvh] overflow-y-auto rounded-t-[36px] bg-[radial-gradient(120%_70%_at_50%_0%,#7a2a3b,#4d1522_55%,#340b15)] p-2.5 pb-[max(10px,env(safe-area-inset-bottom))] text-[#fbf3e4] shadow-[0_-18px_40px_rgba(0,0,0,.4)]">
-          <div className="rounded-t-[28px] rounded-b-[18px] border border-[#c9a45c]/80 p-1">
-            <div className="relative rounded-t-[24px] rounded-b-[14px] border border-[#c9a45c]/35 px-3.5 pb-3 pt-11 text-center">
-              <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-[#c9a45c]/60 text-[#f0d99b]">
-                <Glyph name="close" size={16} />
+        <div className="max-h-[90dvh] overflow-y-auto rounded-t-[36px] bg-[radial-gradient(120%_70%_at_50%_0%,#6d2535,#46121f_58%,#340b15)] px-7 pb-[max(22px,env(safe-area-inset-bottom))] pt-[52px] text-center text-[#fbf3e4] shadow-[0_-18px_40px_rgba(0,0,0,.4)]">
+          <button onClick={onClose} aria-label="Close" className="absolute top-4 flex h-9 w-9 items-center justify-center rounded-full text-[#f0d99b] right-4">
+            <Glyph name="close" size={18} />
+          </button>
+          <button onClick={readAloud} aria-label={speaking ? "Stop reading" : "Read this aloud"} aria-pressed={speaking} className={`absolute top-4 flex h-9 w-9 items-center justify-center rounded-full text-[#f0d99b] left-4 ${speaking ? "bg-[#f0d99b] !text-[#5e1f2c]" : ""}`}>
+            <Glyph name={speaking ? "stop" : "speaker"} size={19} />
+          </button>
+          <p className="said text-[14px] text-[#f0d99b]">{byline}</p>
+          <h2 className="mx-auto mt-1.5 max-w-[290px] text-[24px] font-semibold leading-[30px]">{pick.opening_line}</h2>
+          <span aria-hidden className="mx-auto mt-4 block h-px w-12 bg-[#c9a45c]" />
+
+          <ul className="mt-2 text-left font-body">
+            {reasons.map((r, i) => (
+              <li key={r.kind + i} className="why-line flex items-center gap-4 border-b border-[#fbf3e4]/10 py-3.5 last:border-b-0" style={{ animationDelay: `${0.22 + i * 0.09}s` }}>
+                <span className="shrink-0 text-[#e2c98d]">
+                  <Glyph name={r.kind} />
+                </span>
+                <span className="min-w-0 flex-1 text-[14px] font-normal leading-5">{r.text}</span>
+              </li>
+            ))}
+          </ul>
+
+          {pick.finish_tip && (
+            <p className="why-line mt-2 rounded-2xl bg-[#fbf3e4] px-4 py-3 font-body text-[13px] leading-5 text-[#3a1119]" style={{ animationDelay: `${0.3 + reasons.length * 0.09}s` }}>
+              {pick.finish_tip}
+            </p>
+          )}
+          {children}
+
+          <div className="mt-5 flex justify-center gap-5">
+            {onSave && (
+              <button onClick={onSave} aria-label={saved ? "Remove from saved" : "Save this look"} aria-pressed={saved} className={`${round} ${saved ? "!bg-[#f0d99b] !text-[#5e1f2c]" : ""}`}>
+                <BrandIcon name="saved" size={22} on={saved} />
               </button>
-              <button onClick={readAloud} aria-label={speaking ? "Stop reading" : "Read this aloud"} aria-pressed={speaking} className={`absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-[#c9a45c]/60 ${speaking ? "bg-[#f0d99b] text-[#5e1f2c]" : "text-[#f0d99b]"}`}>
-                <Glyph name={speaking ? "stop" : "speaker"} size={17} />
+            )}
+            {onOpinion && (
+              <button onClick={onOpinion} aria-label="Get a second designer’s opinion" title="Second opinion" className={round}>
+                <Glyph name="opinion" size={21} />
               </button>
-              <p className="said text-[14px] text-[#f0d99b]">{byline}</p>
-              <h2 className="mx-auto mt-1 max-w-[300px] text-[22px] font-semibold leading-[27px]">{pick.opening_line}</h2>
-              <div aria-hidden className="mx-auto mt-3 flex max-w-[220px] items-center gap-2 text-[#c9a45c]">
-                <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#c9a45c]" />
-                <span className="h-2 w-2 rotate-45 bg-[#c9a45c]" />
-                <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#c9a45c]" />
-              </div>
-
-              <ul className="mt-2.5 space-y-1.5 text-left">
-                {reasons.map((r, i) => (
-                  <li key={r.kind + i} className="why-line flex items-center gap-3 rounded-2xl border border-[#c9a45c]/30 bg-white/[.06] px-2.5 py-1.5" style={{ animationDelay: `${0.22 + i * 0.09}s` }}>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(145deg,#f4dfa4,#b98f43)] text-[#4a1420]">
-                      <Glyph name={r.kind} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      {r.title && <span className="said block text-[12px] leading-4 text-[#f0d99b]">{r.title}</span>}
-                      <span className="block text-[14px] leading-[18px]">{r.text}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              {pick.finish_tip && (
-                <p className="why-line mt-2.5 flex items-center gap-3 rounded-2xl bg-[#fbf3e4] p-2.5 text-left text-[14px] leading-[18px] text-[#3a1119] shadow-[inset_0_0_0_1px_#c9a45c,inset_0_0_0_4px_#fbf3e4,inset_0_0_0_5px_#e2c98d]" style={{ animationDelay: `${0.3 + reasons.length * 0.09}s` }}>
-                  <BrandIcon name="why" size={22} className="ml-1 text-[#8c6a2c]" />
-                  <span className="min-w-0 flex-1">{pick.finish_tip}</span>
-                </p>
-              )}
-              {children}
-
-              <div className="mt-3 flex justify-center gap-4">
-                {onSave && (
-                  <button onClick={onSave} aria-label={saved ? "Remove from saved" : "Save this look"} aria-pressed={saved} className={`${round} ${saved ? "bg-[#f0d99b] !text-[#5e1f2c]" : ""}`}>
-                    <BrandIcon name="saved" size={23} on={saved} />
-                  </button>
-                )}
-                {onOpinion && (
-                  <button onClick={onOpinion} aria-label="Get a second designer’s opinion" title="Second opinion" className={round}>
-                    <Glyph name="opinion" size={22} />
-                  </button>
-                )}
-                {onAsk && (
-                  <button onClick={onAsk} aria-label="Ask again" title="Ask again" className={round}>
-                    <Glyph name="ask" size={22} />
-                  </button>
-                )}
-              </div>
-              {note && <p className="said mt-2 text-[11px] leading-4 text-[#fbf3e4]/60">{note}</p>}
-            </div>
+            )}
+            {onAsk && (
+              <button onClick={onAsk} aria-label="Ask again" title="Ask again" className={round}>
+                <Glyph name="ask" size={21} />
+              </button>
+            )}
           </div>
+          {note && <p className="mt-3 font-body text-[11px] leading-4 text-[#fbf3e4]/55">{note}</p>}
         </div>
       </div>
     </div>,

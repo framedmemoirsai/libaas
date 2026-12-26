@@ -134,7 +134,7 @@ export function StyleTab({
   async function showPlanned() {
     const r = await api<{ outfits: SavedOutfit[] }>("/api/outfits").catch(() => null);
     const o = r?.outfits.find((x) => x.id === plannedFor(dayKey(new Date())));
-    if (!o) return dress();
+    if (!o) return start();
     show({ outfitId: o.id, pick: { ...o.pick, look: o.look }, saved: o.saved });
   }
 
@@ -157,12 +157,29 @@ export function StyleTab({
     setOpen(false);
   }, [incoming]);
 
-  // The stylist dresses you as soon as the closet is in.
+  /** What the figure wears before anyone asks: the gown, the wardrobe's showpiece. Without one,
+   *  the stylist picks. */
+  function start() {
+    const clean = garments.filter((g) => !g.in_laundry);
+    const gown = clean.find((g) => g.category === "top" && g.fit?.cut === "gown");
+    if (!gown) return void dress();
+    const shoes = clean.filter((g) => g.category === "shoes").sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
+    const next: Look = { top_id: gown.id, bottom_id: "", layer_id: null, shoes_id: shoes?.id ?? null, accessory_ids: [] };
+    const opening: OutfitPick = { mode: "outfit_pick", opening_line: `Start with your ${gown.name}.`, look: next, backup_swap: null, why_it_works: "A gown is a whole outfit on its own.", finish_tip: "Keep the jewellery to one piece and let the gown move.", follow_up_question: null, closet_wish: null };
+    setPick(opening);
+    setLook(next);
+    setOutfitId(MIX);
+    // first on the dial too, ahead of looks from earlier visits
+    setLooks((now) => [{ outfitId: MIX, pick: opening, saved: false }, ...now.filter((l) => l.outfitId !== MIX)]);
+  }
+
+  // The app opens on today's plan if there is one, otherwise on the gown. It asks the stylist only
+  // when you do.
   useEffect(() => {
     if (autoDressed.current || !enough || pick || incoming) return;
     autoDressed.current = true;
     if (plannedFor(dayKey(new Date()))) void showPlanned();
-    else dress();
+    else start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enough]);
 
@@ -365,11 +382,10 @@ export function StyleTab({
             setAsking(true);
           }}
         >
-          {laundryClash && <p className="said mt-2 text-[13px] text-[#f0d99b]">A piece in this look is in the wash.</p>}
+          {laundryClash && <p className="mt-2 font-body text-[13px] text-[#f0d99b]">A piece in this look is in the wash.</p>}
           {backup && pick.backup_swap && (
-            <button onClick={applyBackup} className="mt-2 flex w-full items-center gap-2 rounded-2xl border border-[#c9a45c]/40 px-3 py-2 text-left text-[13px]">
-              <Icon name="swap" size={16} />
-              <span className="min-w-0 flex-1 truncate">{backup.name}</span>
+            <button onClick={applyBackup} className="mx-auto mt-3 block max-w-full truncate font-body text-[13px] text-[#f0d99b] underline decoration-[#c9a45c]/50 underline-offset-4">
+              Or try the {backup.name}
             </button>
           )}
         </WhyCard>

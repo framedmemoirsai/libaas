@@ -158,7 +158,7 @@ export function cleanReasons(input: unknown): Reason[] {
       return { kind: KINDS.find((k) => k === o.kind) ?? "note", title: text(o.title, 30).toLowerCase(), text: text(o.text, 120) };
     })
     .filter((r) => r.text)
-    .slice(0, 5);
+    .slice(0, 3);
 }
 
 const UNDER = /\b(jeans|denim|trousers?|pants|bottoms?)\b/i;

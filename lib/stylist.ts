@@ -68,7 +68,11 @@ export interface StyleRequest {
 
 /** Asked of Groq on top of the usual rules: the lines for the "why this" card. */
 const WHY_RULES = `# MORE FOR THIS ANSWER
-- reasons: 3 or 4 short cards telling the user why this look, in your voice. Each has a kind (mood, colour, time, weather or note), a title of 1-3 words that says something (never just "colour" or "mood") and one sentence of at most 14 words. They don't count toward the word total.
+- Be brief. These limits replace the word total above.
+- opening_line: at most 8 words.
+- reasons: exactly 3, telling the user why this look, in your voice. Each has a kind (mood, colour, time, weather or note), a title of 1-2 words and one plain sentence of at most 8 words.
+- finish_tip: one action only, at most 9 words.
+- Call each piece what its name calls it: a kurti is a kurti, never a kurta.
 - Stick to the facts given: talk only about pieces in this look, their listed colour and cloth, and the weather in CONTEXT.
 - A gown is a whole outfit: if you choose one as the top, set bottom_id to "none" and never mention jeans or any bottom.
 - If they asked you something, answer it in opening_line.`;
