@@ -1,6 +1,6 @@
 // Picks an outfit from your own clothes for a stylist's taste and your answers, with no model:
 // what the app uses when there is no API key.
-import { WEAR, type Brief, type Where } from "./brief";
+import { WEAR, type Brief, type Said, type Where } from "./brief";
 import { DOSSIERS } from "./dossiers";
 import { firstName, type Persona } from "./personas";
 import type { Garment, Look, OutfitPick, Reason, Weather } from "./types";
@@ -8,6 +8,22 @@ import type { Garment, Look, OutfitPick, Reason, Weather } from "./types";
 const DRESSINESS: Record<Where, number> = { Work: 3, "Casual day": 2, Date: 3.5, Party: 4, Wedding: 5, Travel: 2 };
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0);
+
+// words people use for a shade, and what the wardrobe calls it
+const ALSO: Record<string, string> = { navy: "blue", red: "maroon", beige: "nude", tan: "nude" };
+const SKIP = new Set(["and", "the", "for", "with", "work"]);
+/** Pieces people ask for that may not be in the wardrobe at all. */
+const MISSING = /\b(sare?e|lehenga|skirt|blazer|suit|trousers|shorts|sneakers|loafers|jacket)\b/;
+
+const stems = (text: string) => new Set((text.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !SKIP.has(w)).map((w) => (ALSO[w] ?? w).replace(/s$/, "")));
+const about = (g: Garment) => stems(`${g.name} ${g.color_name} ${g.notes} ${g.pattern}`);
+
+/** How much of your description this piece answers: its colour, cut and name, less what you ruled out. */
+function fits(g: Garment, said: Said) {
+  const own = about(g);
+  const count = (words: Set<string>) => [...words].filter((w) => own.has(w)).length;
+  return 2.5 * count(stems(said.text)) - 8 * count(stems(said.avoid.join(" ")));
+}
 
 function score(g: Garment, personaId: string, brief: Brief, worn: Set<string>, weather: Weather | null) {
   const d = DOSSIERS[personaId];
@@ -51,17 +67,17 @@ export function colourReason(top: Garment, personaId: string, first: string): Re
 
 function weatherReason(weather: Weather): Reason {
   const text = weather.is_raining
-    ? "Chosen with the rain in mind."
+    ? "It may rain, so I chose with that in mind."
     : weather.temp_c >= 28
-      ? "Lighter cloth, for the heat."
+      ? "It’s warm out, so I kept the cloth light for you."
       : weather.temp_c <= 18
-        ? "A warmer choice for a cool day."
-        : "Mild out, so it will sit comfortably.";
+        ? "It’s cool today, so this will keep you warmer."
+        : "The weather is mild, so you’ll be comfortable all day.";
   return { kind: "weather", title: `${weather.city}, ${weather.temp_c}°`, text };
 }
 
 /** Null if there is nothing clean to build an outfit from. */
-export function suggest(closet: Garment[], persona: Persona, brief: Brief, worn: Set<string> = new Set(), weather: Weather | null = null): OutfitPick | null {
+export function suggest(closet: Garment[], persona: Persona, brief: Brief, worn: Set<string> = new Set(), weather: Weather | null = null, said: Said | null = null): OutfitPick | null {
   const wanted = brief.wear && brief.wear !== "Anything" ? WEAR[brief.wear] : null;
   const best = (category: Garment["category"]) => {
     let pool = closet.filter((g) => g.category === category && !g.in_laundry);
@@ -70,7 +86,7 @@ export function suggest(closet: Garment[], persona: Persona, brief: Brief, worn:
     if (asked.length) pool = asked;
     else if (brief.wear === "Jeans" && category === "top") pool = pool.filter((g) => g.fit?.cut !== "gown");
     return pool
-      .map((g) => [score(g, persona.id, brief, worn, weather), g] as const)
+      .map((g) => [score(g, persona.id, brief, worn, weather) + (said ? fits(g, said) : 0), g] as const)
       .sort((a, b) => b[0] - a[0] || b[1].updated_at.localeCompare(a[1].updated_at))[0]?.[1];
   };
 
@@ -82,11 +98,16 @@ export function suggest(closet: Garment[], persona: Persona, brief: Brief, worn:
   const look: Look = { top_id: top.id, bottom_id: bottom?.id ?? "", layer_id: null, shoes_id: shoes?.id ?? null, accessory_ids: [] };
 
   const d = DOSSIERS[persona.id];
+  const chosen = [top, bottom, shoes].filter((g): g is Garment => !!g);
+  const gotIt = !!wanted && chosen.some((g) => wanted.match.test(g.name));
+  const absent = said?.text.match(MISSING)?.[0];
+  const lacking = absent && !closet.some((g) => !g.in_laundry && about(g).has(absent.replace(/s$/, ""))) ? absent : null;
   const late = brief.time === "Night" || brief.time === "Evening";
   const reasons: Reason[] = d
     ? [
-        wanted && ({ kind: "note", title: "your pick", text: `You wanted ${brief.wear === "Jeans" ? "jeans" : `a ${brief.wear!.toLowerCase()}`}, so it leads.` } as Reason),
-        { kind: "mood", title: `feeling ${brief.mood.toLowerCase()}`, text: d.mood[brief.mood] },
+        lacking && ({ kind: "note", title: "not in your wardrobe", text: `No ${lacking} there yet, so this is the closest.` } as Reason),
+        gotIt && ({ kind: "note", title: "your pick", text: `You wanted ${brief.wear === "Jeans" ? "jeans" : `a ${brief.wear!.toLowerCase()}`}, so it leads.` } as Reason),
+        (!said || said.mood) && ({ kind: "mood", title: `feeling ${brief.mood.toLowerCase()}`, text: d.mood[brief.mood] } as Reason),
         colourReason(top, persona.id, firstName(persona.name)),
         { kind: "time", title: brief.time.toLowerCase(), text: late ? d.night : d.day },
         weather && weatherReason(weather),
@@ -94,7 +115,7 @@ export function suggest(closet: Garment[], persona: Persona, brief: Brief, worn:
     : [];
   return {
     mode: "outfit_pick",
-    opening_line: d ? d.where[brief.where] : `A ${brief.mood.toLowerCase()} look for ${brief.where.toLowerCase()}.`,
+    opening_line: said && !said.where ? "Here’s what I’d put on you." : d ? d.where[brief.where] : `A ${brief.mood.toLowerCase()} look for ${brief.where.toLowerCase()}.`,
     look,
     reasons,
     why_it_works: reasons.map((r) => r.text).join(" "),

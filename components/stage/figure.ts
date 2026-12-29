@@ -25,6 +25,7 @@ import type { Fabric, Garment, Look } from "@/lib/types";
 import { shapeFor } from "@/lib/stage/silhouettes";
 import { estimateGarmentBox, loadBitmap } from "@/lib/stage/textures";
 import { photoUrl } from "@/lib/client";
+import { applyStance, handTurn, POSES } from "./pose";
 
 /** One cross-section of a tube: centre, half width, half depth, depth of the cloth folds. */
 type Ring = [x: number, y: number, z: number, rx: number, rz: number, fold?: number];
@@ -42,7 +43,8 @@ interface LoftOptions {
   front?: { top: number; bottom: number; u?: [number, number] };
 }
 
-export function loft(rings: Ring[], { gap = 0, seg = 56, sub = 6, folds = 11, arc, front }: LoftOptions = {}) {
+/** Extra rings in between, on a smooth curve through the given ones. */
+function smooth(rings: Ring[], sub: number) {
   const fine: Ring[] = [];
   for (let i = 0; i < rings.length - 1; i++) {
     const [p0, p1, p2, p3] = [rings[Math.max(0, i - 1)], rings[i], rings[i + 1], rings[Math.min(rings.length - 1, i + 2)]];
@@ -56,6 +58,11 @@ export function loft(rings: Ring[], { gap = 0, seg = 56, sub = 6, folds = 11, ar
     }
   }
   fine.push(rings[rings.length - 1]);
+  return fine;
+}
+
+export function loft(rings: Ring[], { gap = 0, seg = 56, sub = 6, folds = 11, arc, front }: LoftOptions = {}) {
+  const fine = smooth(rings, sub);
 
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
   let v = 0;
@@ -84,6 +91,61 @@ export function loft(rings: Ring[], { gap = 0, seg = 56, sub = 6, folds = 11, ar
   g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
+  if (!gap && !arc) {
+    // a closed tube's first and last columns are the same points: share their normals so no seam shows
+    const n = g.attributes.normal;
+    for (let i = 0; i < fine.length; i++) {
+      const a = i * (seg + 1), b = a + seg;
+      const m = new Vector3(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize();
+      n.setXYZ(a, m.x, m.y, m.z);
+      n.setXYZ(b, m.x, m.y, m.z);
+    }
+  }
+  return g;
+}
+
+/** Like `loft`, but every ring turns to face along the path, so a tube can bend (an arm at the elbow).
+ *  The first `lead` rings stay level: they are the shoulder. */
+function sweep(rings: Ring[], lead: number, { seg = 40, sub = 6, folds = 7, front = false } = {}) {
+  const fine = smooth(rings, sub);
+  const centre = fine.map((r) => new Vector3(r[0], r[1], r[2]));
+  const length = [0];
+  for (let i = 1; i < centre.length; i++) length.push(length[i - 1] + centre[i].distanceTo(centre[i - 1]));
+  const total = length[length.length - 1];
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const down = new Vector3(0, -1, 0), along = new Vector3(), ahead = new Vector3(0, 0, 1), side = new Vector3();
+  fine.forEach((r, i) => {
+    along.subVectors(centre[Math.min(fine.length - 1, i + 1)], centre[Math.max(0, i - 1)]).normalize();
+    if (i < lead * sub) along.lerp(down, 1 - i / (lead * sub)).normalize();
+    ahead.addScaledVector(along, -ahead.dot(along)).normalize(); // carried ring to ring, so it never twists
+    side.crossVectors(ahead, along);
+    const around = 2 * Math.PI * Math.sqrt((r[3] ** 2 + r[4] ** 2) / 2);
+    for (let j = 0; j <= seg; j++) {
+      const a = (j / seg) * Math.PI * 2;
+      const f = 1 + (r[5] ?? 0) * (Math.sin(a * folds + i * 0.11) * 0.7 + Math.sin(a * 5 - i * 0.23) * 0.3);
+      const x = Math.sin(a) * r[3] * f, z = Math.cos(a) * r[4] * f;
+      pos.push(r[0] + side.x * x + ahead.x * z, r[1] + side.y * x + ahead.y * z, r[2] + side.z * x + ahead.z * z);
+      if (front) uv.push((Math.sin(a) + 1) / 2, 1 - length[i] / total);
+      else uv.push((j / seg) * Math.max(1, around * 5), length[i] * 5);
+    }
+  });
+  for (let i = 0; i < fine.length - 1; i++)
+    for (let j = 0; j < seg; j++) {
+      const a = i * (seg + 1) + j, b = a + seg + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const n = g.attributes.normal; // no seam
+  for (let i = 0; i < fine.length; i++) {
+    const a = i * (seg + 1), b = a + seg;
+    const m = new Vector3(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize();
+    n.setXYZ(a, m.x, m.y, m.z);
+    n.setXYZ(b, m.x, m.y, m.z);
+  }
   return g;
 }
 
@@ -225,19 +287,6 @@ export function disposeGroup(group: Group) {
   group.traverse((o) => (o as Mesh).geometry?.dispose());
 }
 
-/** A plain display head: a smooth egg narrowing to the chin, no features. */
-function head() {
-  const g = new SphereGeometry(1, 56, 44);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const low = Math.max(0, -y);
-    p.setXYZ(i, x * 0.071 * (1 - 0.4 * low ** 2.2), y * 0.108, z * 0.087 * (z > 0 ? 1 - 0.1 * low : 1 - 0.3 * low));
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
 /** A relaxed hand hanging from the wrist, palm to the thigh. `s` is the side. */
 function hand(s: number, mat: MeshStandardMaterial) {
   const group = new Group();
@@ -283,7 +332,8 @@ function sandal(x: number, leather: MeshStandardMaterial, skin: MeshStandardMate
 }
 
 /** Body plus whatever the look puts on it. Meshes carry `userData.slot` for taps. */
-export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wardrobe3D) {
+export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wardrobe3D, poseIndex = 0) {
+  const pose = POSES[poseIndex % POSES.length];
   const root = new Group();
   const add = (geo: BufferGeometry, mat: MeshStandardMaterial, slot?: string, at?: [number, number, number]) => {
     const m = new Mesh(geo, mat);
@@ -297,38 +347,50 @@ export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wa
   const skin = w.plain(SKIN, 0.62);
   const heels = !!shoes && /heel|sandal|stiletto/i.test(shoes.name);
 
-  // Torso and neck
-  add(loft([[0, 0.89, 0, 0.09, 0.05], [0, 0.96, 0, 0.16, 0.1], [0, 1.03, 0, 0.145, 0.095], [0, 1.12, 0, 0.105, 0.075], [0, 1.22, 0.004, 0.122, 0.086], [0, 1.31, 0.014, 0.14, 0.1], [0, 1.4, 0, 0.158, 0.082], [0, 1.455, 0, 0.125, 0.062], [0, 1.497, 0, 0.056, 0.048], [0, 1.53, 0, 0.038, 0.037], [0, 1.575, 0.002, 0.035, 0.036], [0, 1.625, 0.004, 0.038, 0.04]]), skin);
-  add(head(), skin, undefined, [0, 1.672, 0.004]);
+  // Torso, neck and head in one surface, so there is no join at the chin. The head is a plain egg: no features.
+  add(loft([
+    [0, 0.89, 0, 0.09, 0.05], [0, 0.96, 0, 0.16, 0.1], [0, 1.03, 0, 0.145, 0.095], [0, 1.12, 0, 0.105, 0.075], [0, 1.22, 0.004, 0.122, 0.086], [0, 1.31, 0.014, 0.14, 0.1], [0, 1.4, 0, 0.158, 0.082], [0, 1.455, 0, 0.125, 0.062],
+    // the neck widens into the head a little at a time, with no step under the chin
+    [0, 1.497, 0, 0.06, 0.052], [0, 1.522, 0, 0.046, 0.044], [0, 1.55, 0.001, 0.041, 0.042], [0, 1.575, 0.003, 0.041, 0.044], [0, 1.595, 0.006, 0.045, 0.052], [0, 1.615, 0.007, 0.052, 0.063],
+    [0, 1.64, 0.006, 0.061, 0.074], [0, 1.668, 0.004, 0.068, 0.082], [0, 1.698, 0.003, 0.07, 0.084], [0, 1.728, 0.002, 0.064, 0.077], [0, 1.755, 0.002, 0.05, 0.06], [0, 1.773, 0.002, 0.031, 0.037], [0, 1.781, 0.002, 0.002, 0.002],
+  ]), skin);
 
   // Arms and legs
   const armAt = (s: number, t: number): [number, number, number] => {
     // shoulder → elbow → wrist
-    const a = new Vector3(s * 0.162, 1.415, 0), b = new Vector3(s * 0.224, 1.145, -0.026), c = new Vector3(s * 0.245, 0.9, 0.05);
+    const { elbow, wrist } = pose.arms[s < 0 ? 0 : 1];
+    const a = new Vector3(s * 0.162, 1.415, 0), b = new Vector3(s * elbow[0], elbow[1], elbow[2]), c = new Vector3(s * wrist[0], wrist[1], wrist[2]);
     const p = t < 0.5 ? a.lerp(b, t * 2) : b.lerp(c, (t - 0.5) * 2);
     return [p.x, p.y, p.z];
   };
+  /** The rounded top of a shoulder: rings from inside the torso down to the joint, so an arm or sleeve
+   *  of radius `r` carries on from the shoulder line instead of ending in a ball. */
+  const shoulder = (s: number, r: number): Ring[] => [
+    [s * 0.126, 1.415 + r, 0, r * 0.1, r * 0.1],
+    [s * 0.14, 1.415 + r * 0.86, 0, r * 0.56, r * 0.66],
+    [s * 0.153, 1.415 + r * 0.53, 0, r * 0.86, r * 0.92],
+  ];
   const arm = (s: number, from: number, to: number, r0: number, r1: number, mat: MeshStandardMaterial, slot?: string, fold = 0) => {
-    const rings: Ring[] = [];
+    const rings: Ring[] = from ? [] : shoulder(s, r0);
     for (let i = 0; i <= 6; i++) {
       const u = i / 6, r = r0 + (r1 - r0) * u;
       rings.push([...armAt(s, from + (to - from) * u), r, r, fold * Math.sin(u * Math.PI)]);
     }
-    add(loft(rings, { folds: 6 }), mat, slot);
+    add(sweep(rings, from ? 0 : 3, { folds: 6 }), mat, slot);
   };
   /** A sleeve wearing its own strip of the photo: [distance down the arm, radius, fold]. */
   const sleeve = (s: number, steps: [number, number, number?][], mat: MeshStandardMaterial, slot: string) => {
-    const rings: Ring[] = steps.map(([t, r, f]) => [...armAt(s, t), r, r, f ?? 0]);
-    add(loft(rings, { folds: 7, front: { top: rings[0][1], bottom: rings[rings.length - 1][1] } }), mat, slot);
+    const rings: Ring[] = [...shoulder(s, steps[0][1]), ...steps.map(([t, r, f]): Ring => [...armAt(s, t), r, r, f ?? 0])];
+    add(sweep(rings, 3, { front: true }), mat, slot);
   };
   for (const s of [-1, 1]) {
-    add(new SphereGeometry(0.038, 20, 14), skin, undefined, armAt(s, 0));
     arm(s, 0, 1, 0.037, 0.019, skin);
     const h = hand(s, skin);
     h.position.set(...armAt(s, 1));
-    h.rotation.set(-0.2, -s * 0.2, s * 0.06); // hangs loose, a touch forward and turned in
+    h.quaternion.copy(handTurn(pose.arms[s < 0 ? 0 : 1], s));
     root.add(h);
-    add(loft([[s * 0.082, 0.93, 0, 0.078, 0.082], [s * 0.084, 0.72, 0, 0.058, 0.062], [s * 0.084, 0.49, 0.004, 0.038, 0.041], [s * 0.084, 0.35, -0.006, 0.043, 0.046], [s * 0.084, 0.14, -0.008, 0.024, 0.027], ...((heels ? [[s * 0.088, 0.095, -0.016, 0.022, 0.025]] : [[s * 0.084, 0.09, 0, 0.024, 0.027], [s * 0.084, 0.04, 0.005, 0.028, 0.032]]) as Ring[])]), skin);
+    const shin = add(loft([[s * 0.082, 0.93, 0, 0.078, 0.082], [s * 0.084, 0.72, 0, 0.058, 0.062], [s * 0.084, 0.49, 0.004, 0.038, 0.041], [s * 0.084, 0.35, -0.006, 0.043, 0.046], [s * 0.084, 0.14, -0.008, 0.024, 0.027], ...((heels ? [[s * 0.088, 0.095, -0.016, 0.022, 0.025]] : [[s * 0.084, 0.09, 0, 0.024, 0.027], [s * 0.084, 0.04, 0.005, 0.028, 0.032]]) as Ring[])]), skin);
+    shin.userData.leg = s;
   }
 
   // A garment with cloth cut from its photo is worn as that piece
@@ -349,7 +411,6 @@ export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wa
     add(loft(lower, { arc: [slit - half, half - slit], front: { ...span, u: [0, 0.5] } }), mat, "top");
     add(loft(lower, { arc: [half + slit, half * 3 - slit], front: { ...span, u: [0.5, 1] } }), mat, "top");
     for (const s of [-1, 1]) {
-      add(new SphereGeometry(0.047, 20, 14), arms, "top", armAt(s, 0));
       sleeve(s, [[0, 0.048], [0.25, 0.043], [0.5, 0.038], [0.7, 0.037]], arms, "top"); // three-quarter
     }
   }
@@ -366,7 +427,6 @@ export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wa
     // the turned-down collar, open at the throat
     add(loft([[0, 1.518, 0.002, 0.052, 0.05], [0, 1.482, 0.012, 0.102, 0.088]], { gap: 0.85 }), solid, "top");
     for (const s of [-1, 1]) {
-      add(new SphereGeometry(0.052, 20, 14), arms, "top", armAt(s, 0));
       sleeve(s, [[0, 0.054], [0.2, 0.05], [0.4, 0.046], [0.5, 0.052, 0.04], [0.56, 0.044], [0.62, 0.052, 0.05], [0.68, 0.043], [0.74, 0.049, 0.05], [0.8, 0.039], [0.86, 0.043, 0.04], [0.9, 0.034]], arms, "top");
       arm(s, 0.89, 0.99, 0.031, 0.03, solid, "top"); // cuff
       const [x, y, z] = armAt(s, 0.9);
@@ -386,7 +446,6 @@ export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wa
     const body = [...yoke, ...rest];
     add(loft(body, { seg: 80, front: { top: body[0][1], bottom: body[body.length - 1][1] } }), mat, "top");
     for (const s of [-1, 1]) {
-      add(new SphereGeometry(0.047, 20, 14), arms, "top", armAt(s, 0));
       sleeve(s, gown
         ? [[0, 0.047], [0.25, 0.038], [0.5, 0.032], [0.66, 0.031], [0.74, 0.046, 0.08], [0.86, 0.064, 0.2], [0.96, 0.086, 0.3]]
         : [[0, 0.048], [0.25, 0.043], [0.5, 0.039], [0.75, 0.038, 0.04], [0.96, 0.04]], arms, "top");
@@ -408,9 +467,9 @@ export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wa
         ? [[s * 0.084, 0.95, 0, 0.09, 0.106], [s * 0.089, 0.8, 0, 0.082, 0.089], [s * 0.093, 0.5, 0.002, 0.058, 0.064, 0.03], [s * 0.096, 0.3, 0, 0.063, 0.067, 0.02], [s * 0.096, hem, 0.004, 0.082, 0.092, 0.035]]
         : [[s * 0.084, 0.95, 0, 0.09, 0.106], [s * 0.092, 0.8, 0, 0.088, 0.094], [s * 0.104, 0.56, 0, 0.09, 0.094, 0.035], [s * 0.114, 0.3, 0, 0.096, 0.1, 0.045], [s * 0.112, hem, 0.004, 0.1, 0.108, 0.06]];
       const front = w.photo(`${bottom!.id}:${s}`, [s < 0 ? jeans.a : jeans.b], bottom!.color_hex);
-      add(loft(leg, { folds: 7, arc: [-Math.PI / 2, Math.PI / 2], front: span }), front, "bottom");
+      add(loft(leg, { folds: 7, arc: [-Math.PI / 2, Math.PI / 2], front: span }), front, "bottom").userData.leg = s;
       // The photo only shows the front, so the back takes plain cloth from low on the leg
-      add(loft(leg, { folds: 7, arc: [Math.PI / 2, Math.PI * 1.5], front: { top: 2.9, bottom: -0.05 } }), front, "bottom");
+      add(loft(leg, { folds: 7, arc: [Math.PI / 2, Math.PI * 1.5], front: { top: 2.9, bottom: -0.05 } }), front, "bottom").userData.leg = s;
     }
   }
 
@@ -422,7 +481,7 @@ export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wa
       const leg: Ring[] = short
         ? [[s * 0.088, 0.92, 0, 0.096, 0.104], [s * 0.098, 0.7, 0, 0.09, 0.094, 0.025], [s * 0.104, 0.52, 0, 0.082, 0.084, 0.04]]
         : [[s * 0.086, 0.94, 0, 0.094, 0.108], [s * 0.092, 0.72, 0, 0.082, 0.087, 0.015], [s * 0.093, 0.48, 0.002, 0.064, 0.069, 0.05], [s * 0.094, 0.28, 0, 0.064, 0.067, 0.02], [s * 0.094, 0.14, 0, 0.058, 0.064, 0.06], [s * 0.094, 0.095, 0.004, 0.064, 0.072, 0.07]];
-      add(loft(leg, { folds: 8 }), mat, "bottom");
+      add(loft(leg, { folds: 8 }), mat, "bottom").userData.leg = s;
     }
     add(loft([[0, 1.075, 0, 0.152, 0.11], [0, 1.108, 0, 0.146, 0.106]]), mat, "bottom");
   }
@@ -436,7 +495,6 @@ export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wa
     body.push(...((kurta ? [[0, 1.05, 0, 0.17, 0.124, 0.02], [0, 0.92, 0, 0.198, 0.142, 0.025], [0, 0.72, 0, 0.21, 0.15, 0.055], [0, 0.57, 0, 0.218, 0.156, 0.08]] : [[0, 1.08, 0, 0.165, 0.12, 0.05], [0, 0.99, 0, 0.184, 0.132, 0.025]]) as Ring[]));
     add(loft(body), mat, "top");
     for (const s of [-1, 1]) {
-      add(new SphereGeometry(0.066, 24, 18), mat, "top", [s * 0.19, 1.418, 0]);
       if (tee) arm(s, 0, 0.3, 0.064, 0.052, mat, "top");
       else {
         arm(s, 0, 0.95, 0.064, kurta ? 0.04 : 0.037, mat, "top", 0.09);
@@ -464,7 +522,6 @@ export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wa
       for (const [y, z] of [[1.42, 0.14], [1.34, 0.163], [1.26, 0.163], [1.18, 0.147]]) add(new SphereGeometry(0.01, 10, 8), button, "layer", [0.004, y, z]);
     } else {
       for (const s of [-1, 1]) {
-        add(new SphereGeometry(0.077, 24, 18), mat, "layer", [s * 0.196, 1.42, 0]);
         arm(s, 0, 0.93, 0.076, 0.047, mat, "layer", 0.07);
         const lapel = add(new CapsuleGeometry(0.024, 0.2, 4, 10), mat, "layer", [s * 0.058, 1.36, 0.155]);
         lapel.scale.set(1, 1, 0.28);
@@ -479,13 +536,16 @@ export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wa
     if (heels) {
       root.add(sandal(x, w.plain(shoes!.color_hex, 0.42), skin, w.plain("#d4af6a", 0.25)));
       root.children.at(-1)!.traverse((o) => (o.userData.slot = "shoes"));
+      root.children.at(-1)!.userData.leg = s;
     } else if (shoes) {
       const mat = w.cloth(shoes);
       const sole = w.plain(/white|cream/i.test(shoes.color_name) ? "#d9d4cb" : "#4a3628", 0.7);
-      add(loft([[x, 0.028, 0.045, 0.062, 0.135], [x, 0.065, 0.04, 0.06, 0.128], [x, 0.092, 0.015, 0.053, 0.085], [x, 0.125, -0.004, 0.047, 0.058], [x, 0.135, -0.004, 0.044, 0.052]]), mat, "shoes");
-      add(loft([[x, 0.002, 0.045, 0.05, 0.12], [x, 0.008, 0.045, 0.067, 0.142], [x, 0.03, 0.045, 0.066, 0.14]]), sole, "shoes");
+      add(loft([[x, 0.028, 0.045, 0.062, 0.135], [x, 0.065, 0.04, 0.06, 0.128], [x, 0.092, 0.015, 0.053, 0.085], [x, 0.125, -0.004, 0.047, 0.058], [x, 0.135, -0.004, 0.044, 0.052]]), mat, "shoes").userData.leg = s;
+      add(loft([[x, 0.002, 0.045, 0.05, 0.12], [x, 0.008, 0.045, 0.067, 0.142], [x, 0.03, 0.045, 0.066, 0.14]]), sole, "shoes").userData.leg = s;
     } else {
-      add(new CapsuleGeometry(0.028, 0.13, 6, 14), skin, undefined, [x * 0.96, 0.028, 0.045]).rotation.x = Math.PI / 2;
+      const foot = add(new CapsuleGeometry(0.028, 0.13, 6, 14), skin, undefined, [x * 0.96, 0.028, 0.045]);
+      foot.rotation.x = Math.PI / 2;
+      foot.userData.leg = s;
     }
   }
 
@@ -495,7 +555,7 @@ export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wa
     const name = a.name.toLowerCase(), mat = w.plain(a.color_hex, 0.35);
     if (name.includes("watch")) {
       const [x, y, z] = armAt(1, 0.96);
-      add(new TorusGeometry(layer && shapeFor(layer) !== "bandi" ? 0.05 : 0.038, 0.009, 10, 32), mat, "accessory", [x, y, z]).rotation.x = Math.PI / 2;
+      add(new TorusGeometry(layer && shapeFor(layer) !== "bandi" ? 0.05 : 0.038, 0.009, 10, 32), mat, "accessory", [x, y, z]).quaternion.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...armAt(1, 0.99)).sub(new Vector3(...armAt(1, 0.9))).normalize());
     } else if (name.includes("belt") && bottom) {
       add(loft([[0, 1.04, 0, 0.19, 0.136], [0, 1.072, 0, 0.186, 0.132]]), mat, "accessory");
     } else if (/scarf|stole|muffler|dupatta/.test(name)) {
@@ -503,5 +563,6 @@ export function buildFigure(look: Look | null, byId: Map<string, Garment>, w: Wa
     }
   }
 
+  applyStance(root, pose);
   return root;
 }

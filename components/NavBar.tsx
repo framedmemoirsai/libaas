@@ -1,22 +1,19 @@
 "use client";
 // The tab bar in the logo's hand. A white highlight glides to the current tab, which widens to
-// show its name in the logo's lettering with the red dot; "add" wears the app icon's maroon.
+// show its name in the logo's lettering with the red dot. The stylist's orb beside it listens.
 
-import { useState } from "react";
 import { BrandIcon, type BrandIconName } from "./BrandIcons";
+import { LogoMark } from "./LogoMark";
 import { firstName } from "@/lib/personas";
 
 export type Tab = "today" | "closet" | "add" | "looks";
 
 const GROW = 3.2; // how much wider the current tab is than the others
-const SLOTS: (Tab | null)[] = ["today", "closet", null, "looks"]; // null is the mic
+const SLOTS: Tab[] = ["today", "closet", "add", "looks"];
 const GLIDE = "duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]";
 
 export function NavBar({ tab, stylist, washing, onTab, onMic }: { tab: Tab; stylist: string; washing: number; onTab: (t: Tab) => void; onMic: () => void }) {
   const at = SLOTS.indexOf(tab);
-  // on "add" no tab is current: the highlight fades where it last was
-  const [last, setLast] = useState(0);
-  if (at >= 0 && at !== last) setLast(at);
   const total = SLOTS.length - 1 + GROW;
 
   const item = (icon: BrandIconName, label: string, on: boolean, press: () => void, name = label, dot = false) => (
@@ -48,21 +45,16 @@ export function NavBar({ tab, stylist, washing, onTab, onMic }: { tab: Tab; styl
       <div className="relative flex h-full min-w-0 flex-1 items-center rounded-full border border-[#e6dfd4] bg-[#f7f4ef] px-1.5 shadow-[0_10px_22px_-12px_rgba(40,20,20,.4)]">
         <span
           aria-hidden
-          className={`absolute top-1/2 h-[52px] -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_1px_#e6dfd4,0_6px_12px_-8px_rgba(60,30,20,.45)] transition-[left,width,opacity] ${GLIDE} ${at < 0 ? "opacity-0" : "opacity-100"}`}
-          style={{ left: `calc(6px + (100% - 12px) * ${(at < 0 ? last : at) / total})`, width: `calc((100% - 12px) * ${GROW / total})` }}
+          className={`absolute top-1/2 h-[52px] -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_1px_#e6dfd4,0_6px_12px_-8px_rgba(60,30,20,.45)] transition-[left,width] ${GLIDE}`}
+          style={{ left: `calc(6px + (100% - 12px) * ${at / total})`, width: `calc((100% - 12px) * ${GROW / total})` }}
         />
         {item("home", "Home", tab === "today", () => onTab("today"))}
         {item("wardrobe", "Wardrobe", tab === "closet", () => onTab("closet"), "Wardrobe", washing > 0)}
-        {item("mic", "Ask", false, onMic, `Talk to ${firstName(stylist)}`)}
+        {item("plus", "Add", tab === "add", () => onTab("add"), "Add clothes")}
         {item("saved", "Saved", tab === "looks", () => onTab("looks"))}
       </div>
-      <button
-        onClick={() => onTab("add")}
-        aria-label="Add clothes"
-        aria-current={tab === "add" ? "page" : undefined}
-        className={`flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-full bg-[#5e1f2c] text-[#f7f4ef] shadow-[0_10px_20px_-10px_rgba(94,31,44,.9)] transition-[transform,box-shadow] duration-300 active:scale-95 ${tab === "add" ? "ring-[3px] ring-[#e8494a]" : ""}`}
-      >
-        <BrandIcon name="plus" size={32} className={`transition-transform ${GLIDE} ${tab === "add" ? "rotate-180" : ""}`} />
+      <button onClick={onMic} aria-label={`Talk to ${firstName(stylist)}`} className="flex h-[64px] w-[64px] shrink-0 items-center justify-center transition-transform active:scale-95">
+        <LogoMark size={70} />
       </button>
     </nav>
   );

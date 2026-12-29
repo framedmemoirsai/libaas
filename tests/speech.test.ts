@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickVoice, sentences } from "../lib/speech";
+import { joinHeard, pickVoice, sentences } from "../lib/speech";
 
 const v = (name: string, lang: string) => ({ name, lang });
 
@@ -13,4 +13,10 @@ test("the richest voice wins, then the smoother ones, never a novelty", () => {
 
 test("text is split into sentences and symbols are spoken", () => {
   assert.deepEqual(sentences(["Mild out. It is 22° today.", null, "Ivory — and gold."]), ["Mild out.", "It is 22 degrees today.", "Ivory, and gold."]);
+});
+
+test("heard pieces join up, and a repeated sentence isn't doubled", () => {
+  assert.equal(joinHeard(["something for", " a wedding "]), "something for a wedding");
+  assert.equal(joinHeard(["what", "what should", "What should I wear"]), "What should I wear");
+  assert.equal(joinHeard(["no", "nothing black"]), "no nothing black");
 });

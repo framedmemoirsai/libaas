@@ -13,6 +13,7 @@ export const ICONS = {
   back: { body: "", detail: "", line: "M19.500 12H5M11 6l-6 6 6 6" },
   mic: { body: "M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0Z", detail: "", line: "M5.500 10.500a6.500 6.500 0 0 0 13 0M12 17v3.500M9 20.500h6" },
   plus: { body: "", detail: "", line: "M12 5.500v13M5.500 12h13" },
+  pose: { body: "M10.200 4.200a1.800 1.800 0 1 0 3.600 0a1.800 1.800 0 0 0-3.600 0Z", detail: "", line: "M12 8v6.500M12 8.500 8 11l3.500 2.500M12 8.500l3.500 2 1 4M12 14.500 9 21M12 14.500l3.500 6.500" },
   minus: { body: "", detail: "", line: "M5.500 12h13" },
   why: { body: "M10.500 4c.8 4.600 2.400 6.200 7 7-4.600.8-6.200 2.400-7 7-.8-4.600-2.400-6.200-7-7 4.600-.8 6.200-2.400 7-7Z", detail: "", line: "M18.500 3.500v4M16.500 5.500h4M18.500 17v3M17 18.500h3" },
   next: { body: "", detail: "", line: "m9.500 5.500 6.500 6.500-6.500 6.500" },
@@ -34,16 +35,6 @@ export function Icon({ name, size = 24, on = false, tint = 0.1, className = "", 
       {body && <path d={body} fill="currentColor" fillOpacity={on ? 1 : tint} />}
       {detail && <path d={detail} stroke={on && body ? "#fff" : "currentColor"} />}
       {line && <path d={line} />}
-    </svg>
-  );
-}
-
-/** The talk button's mark: a solid mic with a voice wave either side, in the button's text colour. */
-export function MicMark({ size = 30 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-      <rect x="11.5" y="4" width="9" height="16" rx="4.5" fill="currentColor" stroke="none" />
-      <path d="M8 15.5a8 8 0 0 0 16 0M16 23.5V28M3.5 13v4M28.500 13v4" />
     </svg>
   );
 }

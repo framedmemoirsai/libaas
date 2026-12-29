@@ -1,4 +1,5 @@
-// Read-aloud: chooses the most natural voice the device has and paces the text like speech.
+// Speech: tidies what the recogniser heard, and for read-aloud chooses the most natural voice
+// the device has and paces the text like speech.
 
 interface Voice {
   name: string;
@@ -26,4 +27,15 @@ export function sentences(parts: (string | null | undefined)[]): string[] {
     .flatMap((p) => p.replace(/°/g, " degrees").replace(/\s*[·—–]\s*/g, ", ").split(/(?<=[.!?])\s+/))
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+/** Joins the pieces the recogniser heard. Some Android browsers send the whole sentence again
+ *  with each new word, so a piece that starts with what came before replaces it. */
+export function joinHeard(pieces: string[]): string {
+  return pieces.reduce((all, piece) => {
+    const next = piece.replace(/\s+/g, " ").trim();
+    if (!next) return all;
+    const before = all.toLowerCase(), after = next.toLowerCase();
+    return !all || after === before || after.startsWith(`${before} `) ? next : `${all} ${next}`;
+  }, "");
 }

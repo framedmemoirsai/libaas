@@ -86,7 +86,7 @@ export function OutfitStudio({ outfit, garments, onClose, onWear, onTakeOut, onS
           </button>
           <h1 className="ml-11 text-[17px] font-semibold text-black">Outfit studio</h1>
           <span className="flex gap-2">
-            <WhyButton photo={PERSONAS.find((p) => p.name === outfit.pick.stylist)?.photo} onClick={() => setWhy(true)} size={44} className="relative" />
+            <WhyButton onClick={() => setWhy(true)} size={44} className="relative" />
             <button onClick={() => setMenu((v) => !v)} aria-label="More" aria-expanded={menu} className={`${round} text-[20px] font-bold leading-none`}>
               ···
             </button>

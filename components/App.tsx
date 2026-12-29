@@ -8,7 +8,6 @@ import { ClosetTab } from "./ClosetTab";
 import { Curtains } from "./Curtains";
 import { Greeting } from "./Greeting";
 import { dayKey } from "@/lib/plan";
-import { LogoMark } from "./LogoMark";
 import { NavBar, type Tab } from "./NavBar";
 import { SavedTab } from "./SavedTab";
 import { Splash } from "./Splash";
@@ -18,7 +17,7 @@ import { StyleTab, type LoadedOutfit } from "./StyleTab";
 const STYLIST_KEY = "cs_stylist";
 const GREETED_KEY = "cs_greeted"; // the last day you were said hello to
 /** Left to right, as they sit in the navbar. */
-const ORDER: Tab[] = ["today", "closet", "looks", "add"];
+const ORDER: Tab[] = ["today", "closet", "add", "looks"];
 
 export function App() {
   const [{ tab, from }, setPage] = useState<{ tab: Tab; from: number }>({ tab: "today", from: 1 });
@@ -28,7 +27,7 @@ export function App() {
   const [incoming, setIncoming] = useState<LoadedOutfit | null>(null);
   const [stylist, setStylist] = useState<StylistChoice>({ id: DEFAULT_PERSONA_ID });
   const [picker, setPicker] = useState(false);
-  const [micTick, setMicTick] = useState(0); // the navbar mic was pressed
+  const [micTick, setMicTick] = useState(0); // the navbar's orb was pressed
   const [curtain, setCurtain] = useState(0); // counts visits to the Wardrobe, so each one opens afresh
   const persona = resolvePersona(stylist);
   const [greet, setGreet] = useState(false);
@@ -86,12 +85,11 @@ export function App() {
   const slide = { "--from": `${from * 34}px` } as React.CSSProperties;
 
   return (
-    <div className="relative mx-auto flex h-dvh max-w-[520px] flex-col overflow-x-clip bg-linen">
+    <div className="relative mx-auto flex h-dvh max-w-[520px] flex-col overflow-clip bg-linen">
       <Splash ready={loaded} />
       {greet && dressable && (
         <Greeting
           photo={persona.photo}
-          onSkip={greeted}
           onDress={() => {
             greeted();
             setTab("today");
@@ -119,8 +117,13 @@ export function App() {
           <SavedTab garments={garments} active={tab === "looks"} onWear={wear} />
         </div>
         {/* the stylist floats above the navbar; tap to change who dresses you */}
-        <button onClick={() => setPicker(true)} aria-label={`Stylist: ${persona.name}. Tap to change`} className="absolute bottom-2.5 right-3.5 z-10 flex h-[64px] w-[64px] items-center justify-center rounded-full border-[3px] border-white bg-[#fbf8f1] text-[#5e1f2c] shadow-[inset_0_0_0_1.5px_#c9a86a,0_12px_24px_-10px_rgba(70,30,30,.55)] transition-transform active:scale-95">
-          <LogoMark size={48} />
+        <button onClick={() => setPicker(true)} aria-label={`Stylist: ${persona.name}. Tap to change`} className="absolute bottom-3 right-4 z-10 flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-full border-2 border-white bg-[#fbf8f1] text-[20px] text-[#5e1f2c] shadow-[0_8px_18px_-8px_rgba(40,20,20,.6)] transition-transform active:scale-95">
+          {persona.photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={persona.photo} alt="" className="h-full w-full origin-[50%_35%] scale-[1.2] object-cover object-top" />
+          ) : (
+            persona.name.charAt(0)
+          )}
         </button>
       </main>
 

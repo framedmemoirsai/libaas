@@ -1,4 +1,4 @@
-// The quick questions a stylist asks before dressing you. Shared by the screen and the server.
+// What the stylist needs to know before dressing you: read from your own description.
 
 export const WHERE = ["Work", "Casual day", "Date", "Party", "Wedding", "Travel"] as const;
 export const MOODS = ["Relaxed", "Confident", "Romantic", "Bold", "Elegant"] as const;
@@ -33,4 +33,48 @@ export function cleanBrief(input: unknown): Brief | null {
   return where && mood && time ? { where, mood, time, ...(wear ? { wear } : {}) } : null;
 }
 
-export const briefText = (b: Brief, day: string) => `${b.wear && b.wear !== "Anything" ? `${b.wear}, please. ` : ""}${b.where} this ${b.time.toLowerCase()} (${day}). Mood: ${b.mood.toLowerCase()}.`;
+/** Your description, read for where you're going, how you want to feel and what you asked for. */
+export interface Said {
+  brief: Brief;
+  text: string;
+  /** Words you ruled out: "no jeans", "not black". */
+  avoid: string[];
+  /** Whether you actually said these, or they were assumed. */
+  where: boolean;
+  mood: boolean;
+}
+
+const PLACES: [Where, RegExp][] = [
+  ["Wedding", /\b(wedding|shaadi|sangeet|reception|mehendi|festive|puja|pujo|diwali|eid)/],
+  ["Work", /\b(work|office|meeting|client|interview|presentation)\b/],
+  ["Date", /\b(date|dinner)\b/],
+  ["Party", /\b(party|club|birthday|cocktail)/],
+  ["Travel", /\b(travel|flight|trip|airport|journey)/],
+  ["Casual day", /\b(casual|brunch|college|market|errands?|coffee|home)\b/],
+];
+const FEELINGS: [Mood, RegExp][] = [
+  ["Relaxed", /\b(relax|comfy|comfort|easy|chill|cosy|cozy|breezy|simple)/],
+  ["Confident", /\b(confident|sharp|smart|power|polished)/],
+  ["Romantic", /\b(romantic|soft|pretty|dreamy|feminine)/],
+  ["Bold", /\b(bold|loud|edgy|stand out|statement|fun\b)/],
+  ["Elegant", /\b(elegant|classy|graceful|royal|dressy|formal|festive)/],
+];
+const PIECES: [keyof typeof WEAR, RegExp][] = [
+  ["Kurti", /\bkurt[ai]s?\b/],
+  ["Shirt", /\bshirts?\b/],
+  ["Gown", /\bgowns?\b|\b(a|the|my) dress\b/],
+  ["Jeans", /\b(jeans|denim)\b/],
+];
+const USUAL: Record<Where, Mood> = { Work: "Confident", "Casual day": "Relaxed", Date: "Romantic", Party: "Bold", Wedding: "Elegant", Travel: "Relaxed" };
+
+export function readBrief(input: string, now: Time): Said {
+  const avoid: string[] = [];
+  const text = input.toLowerCase().replace(/\b(?:no|not|without|don['’]?t want)\s+(?:(?:a|an|the|any|my)\s+)?([a-z]+)/g, (_, word) => (avoid.push(word), " "));
+  const where = PLACES.find(([, re]) => re.test(text))?.[0];
+  const mood = FEELINGS.find(([, re]) => re.test(text))?.[0];
+  const time: Time = /\b(tonight|night)\b/.test(text) ? "Night" : /\bevening\b/.test(text) ? "Evening" : /\bafternoon\b/.test(text) ? "Afternoon" : /\bmorning\b/.test(text) ? "Morning" : now;
+  // the piece named first leads the look
+  const wear = PIECES.map(([name, re]) => [name, text.search(re)] as const).filter(([, at]) => at >= 0).sort((a, b) => a[1] - b[1])[0]?.[0] ?? "Anything";
+  const place = where ?? "Casual day";
+  return { brief: { where: place, mood: mood ?? USUAL[place], time, wear }, text, avoid, where: !!where, mood: !!mood };
+}

@@ -1,6 +1,6 @@
 import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
-import type { Brief } from "./brief";
+import { readBrief, timeAt, type Brief } from "./brief";
 import { callTool, MODELS, type ImageInput } from "./claude";
 import { colourReason, suggest } from "./suggest";
 import { callGroq } from "./groq";
@@ -69,9 +69,10 @@ export interface StyleRequest {
 /** Asked of Groq on top of the usual rules: the lines for the "why this" card. */
 const WHY_RULES = `# MORE FOR THIS ANSWER
 - Be brief. These limits replace the word total above.
-- opening_line: at most 8 words.
-- reasons: exactly 3, telling the user why this look, in your voice. Each has a kind (mood, colour, time, weather or note), a title of 1-2 words and one plain sentence of at most 8 words.
-- finish_tip: one action only, at most 9 words.
+- Write the way you would talk to them while helping them dress: warm, whole sentences in plain words. No slogans, no fragments, no lines that are only a list of qualities.
+- opening_line: one natural sentence of at most 10 words.
+- reasons: exactly 3, telling the user why this look, in your voice. Each has a kind (mood, colour, time, weather or note), a title of 1-2 words and one complete sentence of 9 to 15 words that says what the piece does for them.
+- finish_tip: one action only, said as a friendly sentence of at most 14 words.
 - Call each piece what its name calls it: a kurti is a kurti, never a kurta.
 - Stick to the facts given: talk only about pieces in this look, their listed colour and cloth, and the weather in CONTEXT.
 - A gown is a whole outfit: if you choose one as the top, set bottom_id to "none" and never mention jeans or any bottom.
@@ -115,7 +116,13 @@ export async function stylePick(req: StyleRequest, persona: Persona, closet: Gar
   const target = FORMALITY_HINT[req.occasion.toLowerCase()] ?? 3;
   // No key yet: still dress the figure, with the same rule-based pick used when Claude can't answer.
   const lately = new Set(worn.flatMap((o) => [o.look.top_id, o.look.bottom_id, o.look.shoes_id]).filter((id): id is string => !!id));
-  const matched = () => (req.brief ? suggest(closet, persona, req.brief, lately, weather) : null);
+  const matched = () => {
+    if (req.brief) return suggest(closet, persona, req.brief, lately, weather);
+    if (!req.message.trim()) return null;
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+    const said = readBrief(req.message, timeAt(hour));
+    return suggest(closet, persona, said.brief, lately, weather, said);
+  };
 
   // Groq answers when its key is set, otherwise Claude when its key is
   const groq = !!process.env.GROQ_API_KEY;

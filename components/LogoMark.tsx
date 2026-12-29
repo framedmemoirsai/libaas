@@ -1,12 +1,36 @@
-// The app icon's mark: a hanger made from the hook of the logo's "l", with its red dot.
-const HANGER =
-  "M221 -1500C221 -1668 430 -1712 430 -1852C430 -1960 381 -2046 310 -2046C246 -2046 196 -2004 174 -1925C204 -1905 214 -1878 214 -1850C214 -1802 176 -1768 130 -1768C82 -1768 48 -1808 48 -1868C48 -1992 160 -2082 310 -2082C478 -2082 602 -1975 602 -1836C602 -1670 429 -1628 429 -1500L429 -1418C600 -1270 940 -1085 1200 -940C1300 -884 1340 -822 1308 -772C1286 -738 1248 -728 1190 -728L-545 -728C-610 -728 -652 -758 -652 -806C-652 -852 -620 -886 -560 -918C-300 -1058 60 -1270 221 -1430ZM300 -1300C150 -1158 -240 -935 -515 -792L1085 -792C820 -942 470 -1125 300 -1300Z";
+// The stylist's mark: a glowing orb that breathes, with coloured light swirling inside (its
+// motion is all in globals.css). `VoiceMark` is its listening face: threads that ripple as you speak.
 
 export function LogoMark({ size }: { size: number }) {
   return (
-    <svg width={size} height={size} viewBox="-855 -2555 2360 2360" aria-hidden>
-      <path d={HANGER} fill="currentColor" stroke="currentColor" strokeWidth="30" fillRule="evenodd" />
-      <circle cx="935" cy="-1800" r="135" fill="#e8494a" />
+    <span aria-hidden className="orb" style={{ "--orb": `${Math.round(size * 0.84)}px` } as React.CSSProperties}>
+      <span className="orb-ball">
+        <i />
+        <i />
+        <i />
+        <i />
+        <b />
+      </span>
+    </span>
+  );
+}
+
+const THREADS = [
+  ["M3 50C16 50 20 22 34 24C48 26 50 76 66 74C80 72 84 50 97 50", "#e8494a", 4],
+  ["M3 50C16 50 22 74 36 70C50 66 50 30 64 28C78 26 84 50 97 50", "#c9962f", 3.4],
+  ["M3 50C18 50 28 36 42 38C54 40 58 66 72 62C82 60 88 50 97 50", "#c0397a", 2.8],
+  ["M3 50C20 50 24 62 40 58C54 54 56 40 70 42C82 44 88 50 97 50", "#5e1f2c", 2.2],
+] as const;
+
+export function VoiceMark({ width = 160 }: { width?: number }) {
+  return (
+    <svg width={width} height={width * 0.6} viewBox="0 20 100 60" overflow="visible" aria-hidden>
+      {THREADS.map(([d, color, weight], i) => (
+        <g key={color} className={`thread thread-${i}`} fill="none" stroke={color} strokeLinecap="round">
+          <path d={d} strokeWidth={weight * 2} opacity=".28" />
+          <path d={d} strokeWidth={weight * 0.75} />
+        </g>
+      ))}
     </svg>
   );
 }

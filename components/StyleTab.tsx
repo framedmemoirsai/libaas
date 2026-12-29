@@ -12,12 +12,12 @@ import { WhyButton } from "./WhyButton";
 import { BrandIcon } from "./BrandIcons";
 import { WhyCard } from "./WhyCard";
 import { FigureStage } from "./stage/FigureStage";
+import { POSES } from "./stage/pose";
 import { LookDial, type CarouselLook } from "./LookDial";
 import type { StageSlot } from "./stage/layout";
 import { StylistPicker } from "./StylistPicker";
 import { AskPanel } from "./AskPanel";
 import { useVoice } from "@/lib/voice";
-import type { Brief } from "@/lib/brief";
 import { dayKey, plannedFor } from "@/lib/plan";
 
 export interface LoadedOutfit {
@@ -80,7 +80,10 @@ export function StyleTab({
   const [dial, setDial] = useState<(typeof DIAL)[number][0]>("looks"); // what the dial is turning through
   const [asking, setAsking] = useState(false);
   const [asked, setAsked] = useState(""); // what the person last told the stylist
-  const voice = useVoice(ask);
+  const [draft, setDraft] = useState(""); // the description being written
+  const [pose, setPose] = useState(0); // how the mannequin stands
+  // what you say adds to what you've already written or tapped
+  const voice = useVoice((said) => ask([draft.trim(), said].filter(Boolean).join(", ")));
 
   useEffect(() => {
     if (!askTick) return;
@@ -88,7 +91,7 @@ export function StyleTab({
     setAsking(true);
   }, [askTick]);
 
-  // the mic in the navbar
+  // the orb in the navbar
   useEffect(() => {
     if (!micTick) return;
     setOpen(false);
@@ -97,11 +100,12 @@ export function StyleTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [micTick]);
 
-  function ask(text: string, brief?: Brief) {
+  function ask(text: string) {
     voice.stop(false);
     setAsking(false);
+    setDraft("");
     setAsked(text);
-    dress(text, stylist, brief);
+    dress(text, stylist, true);
   }
 
   // A new stylist restyles you their way, and answers in their own voice.
@@ -187,21 +191,21 @@ export function StyleTab({
     ? [look.top_id, look.bottom_id, look.layer_id, look.shoes_id, ...look.accessory_ids].some((id) => id && (!byId.get(id) || byId.get(id)!.in_laundry))
     : false;
 
-  async function dress(text?: string, who: StylistChoice = stylist, brief?: Brief) {
+  async function dress(text?: string, who: StylistChoice = stylist, explain = false) {
     const request = (text ?? "").trim();
     setLoading(true);
     setError("");
     try {
       const res = await api<StyleResponse>("/api/style", {
         method: "POST",
-        json: { occasion: "", vibe: "", message: request, history, currentLook: look, stylist: who, brief },
+        json: { occasion: "", vibe: "", message: request, history, currentLook: look, stylist: who },
       });
       setPick(res.pick);
       setLook(res.pick.look);
       setOutfitId(res.outfit_id);
       setFallback(res.fallback);
       setOffline(!!res.offline);
-      if (brief) setOpen(true); // answered questions: show what was suggested and why
+      if (explain) setOpen(true); // you described it: show what was suggested and why
       setSaved(false);
         setHistory((h) => [...h, { request: request || "Dress me for today.", pick: res.pick }].slice(-4));
     } catch (e) {
@@ -315,17 +319,19 @@ export function StyleTab({
           <div className="studio-light" />
         </div>
         <div className="studio-floor pointer-events-none absolute inset-x-0 -bottom-[270px] h-[350px]" aria-hidden />
-        <FigureStage look={look} byId={byId} loading={loading} onSlot={(s) => (loading ? undefined : another(s))} />
+        <FigureStage look={look} byId={byId} loading={loading} pose={pose} onSlot={(s) => (loading ? undefined : another(s))} />
 
+        <button onClick={() => setPose((p) => (p + 1) % POSES.length)} aria-label={`Pose: ${POSES[pose].name}. Tap for the next one`} className={`${square} absolute right-5 top-[60px]`}>
+          <Icon name="pose" size={23} />
+        </button>
         <button onClick={toggleSave} disabled={!outfitId} aria-label={saved ? "Remove from saved" : "Save this look"} aria-pressed={saved} className={`${square} absolute right-5 top-2`}>
           <BrandIcon key={String(saved)} name="saved" size={23} on={saved} className={saved ? "pop text-[#e8494a]" : ""} />
         </button>
-        <WhyButton photo={persona.photo} onClick={() => setOpen(true)} disabled={!pick} className="absolute bottom-[76px] right-5" />
         {asked && pick && !loading && !error && (
           <div role="status" className="reveal absolute bottom-2 left-3 right-[84px] rounded-3xl border border-black/5 bg-white/95 p-3 pr-9 shadow-[0_12px_28px_-16px_rgba(10,30,60,.6)]">
             <p className="text-[11px] font-bold" style={{ color: persona.color }}>{offline ? `In ${first}’s style` : `${first}, AI stylist`}</p>
             <p className="mt-0.5 text-[13px] font-medium leading-[17px]">{pick.opening_line}</p>
-            <WhyButton photo={persona.photo} onClick={() => setOpen(true)} size={36} className="relative mt-2" />
+            <WhyButton onClick={() => setOpen(true)} size={36} className="relative mt-2" />
             <button onClick={() => setAsked("")} aria-label="Close answer" className="absolute right-2 top-2 rounded-full p-1 text-ink-soft">
               <Icon name="close" size={14} />
             </button>
@@ -382,9 +388,9 @@ export function StyleTab({
             setAsking(true);
           }}
         >
-          {laundryClash && <p className="mt-2 font-body text-[13px] text-[#f0d99b]">A piece in this look is in the wash.</p>}
+          {laundryClash && <p className="mt-2 font-body text-[13px] text-[#b02f6f]">A piece in this look is in the wash.</p>}
           {backup && pick.backup_swap && (
-            <button onClick={applyBackup} className="mx-auto mt-3 block max-w-full truncate font-body text-[13px] text-[#f0d99b] underline decoration-[#c9a45c]/50 underline-offset-4">
+            <button onClick={applyBackup} className="mx-auto mt-3 block max-w-full truncate font-body text-[13px] text-[#4a3fb8] underline decoration-[#7a70eb]/50 underline-offset-4">
               Or try the {backup.name}
             </button>
           )}
@@ -396,6 +402,8 @@ export function StyleTab({
         name={first}
         garments={garments}
         badge={persona.photo}
+        draft={draft}
+        onDraft={setDraft}
         listening={voice.listening}
         heard={voice.heard}
         problem={voice.problem}

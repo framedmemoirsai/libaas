@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanBrief, MOODS, TIMES, WHERE } from "../lib/brief";
+import { cleanBrief, MOODS, readBrief, TIMES, WHERE } from "../lib/brief";
 import { DOSSIERS } from "../lib/dossiers";
 import { PERSONAS } from "../lib/personas";
 import { suggest } from "../lib/suggest";
@@ -53,4 +53,25 @@ test("only listed answers make a brief, and laundry is never picked", () => {
   assert.ok(cleanBrief({ where: WHERE[0], mood: MOODS[0], time: TIMES[0] }));
   const dirty = closet.map((x) => (x.id === "gown" ? { ...x, in_laundry: true } : x));
   assert.notEqual(suggest(dirty, PERSONAS[0], { where: "Wedding", mood: "Elegant", time: "Night" })!.look.top_id, "gown");
+});
+
+test("your own words shape the look", () => {
+  const coloured = closet.map((x) => ({ ...x, color_name: x.name.split(" ")[0] }));
+  const ask = (words: string) => {
+    const said = readBrief(words, "Afternoon");
+    return suggest(coloured, PERSONAS[0], said.brief, new Set(), null, said)!;
+  };
+  assert.equal(ask("a maroon kurta with blue jeans").look.top_id, "kurta");
+  assert.equal(ask("a maroon kurta with blue jeans").look.bottom_id, "jeans");
+  assert.equal(ask("something brown for the office").look.top_id, "shirt");
+  assert.equal(ask("ripped jeans and a shirt").look.bottom_id, "ripped");
+  assert.equal(ask("a wedding tonight").look.top_id, "gown");
+  assert.notEqual(ask("a wedding tonight, but no gown").look.top_id, "gown");
+  assert.match(ask("I want to wear a saree").why_it_works, /No saree/);
+});
+
+test("a description is read for place, mood, time and piece", () => {
+  const said = readBrief("Something comfy for office this evening, a shirt", "Morning");
+  assert.deepEqual(said.brief, { where: "Work", mood: "Relaxed", time: "Evening", wear: "Shirt" });
+  assert.equal(readBrief("dress me nicely", "Night").brief.wear, "Anything");
 });

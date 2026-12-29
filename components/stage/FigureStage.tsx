@@ -79,6 +79,8 @@ interface Props {
   byId: Map<string, Garment>;
   loading: boolean;
   onSlot: (slot: StageSlot) => void;
+  /** Which of the mannequin's poses to strike. */
+  pose?: number;
 }
 
 /** Where each bubble sits: a fixed side, at the height of the piece it names. */
@@ -89,10 +91,10 @@ const BUBBLES: { slot: "top" | "layer" | "bottom" | "shoes"; x: string; y: numbe
   { slot: "shoes", x: "19%", y: 0.1 },
 ];
 
-export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage({ look, byId, loading, onSlot }, ref) {
+export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage({ look, byId, loading, onSlot, pose = 0 }, ref) {
   const host = useRef<HTMLDivElement>(null);
   const bubbles = useRef<Record<string, HTMLButtonElement | null>>({});
-  const api = useRef<{ setLook: (l: Look | null, m: Map<string, Garment>) => void; setLoading: (v: boolean) => void; zoom: (s: number) => void } | null>(null);
+  const api = useRef<{ setLook: (l: Look | null, m: Map<string, Garment>, pose: number) => void; setLoading: (v: boolean) => void; zoom: (s: number) => void } | null>(null);
   const slotCb = useRef(onSlot);
   slotCb.current = onSlot;
   const [flat, setFlat] = useState(false);
@@ -141,6 +143,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
 
     let wardrobe: Wardrobe3D | null = null;
     let figure: Group | null = null;
+    let worn: [Look | null, Map<string, Garment>] | null = null;
     let raf = 0, yaw = -0.62, yawTo = -0.62, zoom = 1, zoomTo = 1, busy = false, spin = 0, last = 0;
     const v = new Vector3();
 
@@ -178,19 +181,22 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     };
 
     api.current = {
-      setLook(l, m) {
-        const w = new Wardrobe3D(invalidate);
-        const next = buildFigure(l, m, w);
+      setLook(l, m, p) {
+        // a change of pose keeps the cloth already loaded, and doesn't twirl
+        const same = !!wardrobe && worn?.[0] === l && worn[1] === m;
+        worn = [l, m];
+        const w = same ? wardrobe! : new Wardrobe3D(invalidate);
+        const next = buildFigure(l, m, w, p);
         next.rotation.y = yaw;
         if (figure) {
           scene.remove(figure);
           disposeGroup(figure);
         }
-        wardrobe?.dispose();
+        if (!same) wardrobe?.dispose();
         wardrobe = w;
         figure = next;
         scene.add(next);
-        if (!busy && spin++ && !reduced) yaw = yawTo - Math.PI * 0.7; // a quarter twirl into the new look
+        if (!same && !busy && spin++ && !reduced) yaw = yawTo - Math.PI * 0.7; // a quarter twirl into the new look
         invalidate();
       },
       setLoading(value) {
@@ -255,7 +261,7 @@ export const FigureStage = forwardRef<FigureHandle, Props>(function FigureStage(
     };
   }, []);
 
-  useEffect(() => api.current?.setLook(look, byId), [look, byId]);
+  useEffect(() => api.current?.setLook(look, byId, pose), [look, byId, pose]);
   useEffect(() => api.current?.setLoading(loading), [loading]);
 
   if (flat) return <Stage2D look={look} byId={byId} loading={loading} onSlot={onSlot} />;
