@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { Garment, Look, SavedOutfit } from "@/lib/types";
 import { firstName } from "@/lib/personas";
-import { DEFAULT_FOLDERS, isDefault, loadFolders, storeFolders, type FolderData } from "@/lib/folders";
+import { DEFAULT_FOLDERS, file, holds, isDefault, loadFolders, newFolder, storeFolders, type FolderData } from "@/lib/folders";
 import { tint } from "@/lib/tints";
 import { FolderArt } from "./Folder";
 import { FolderEditor } from "./FolderEditor";
@@ -14,7 +14,6 @@ import { GarmentThumb } from "./GarmentThumb";
 import { Icon } from "./icons";
 import { lookThumbnail } from "./stage/FigureStage";
 
-const DRESSY = /gown|lehenga|saree|sari|sherwani|anarkali|kurta|kurti|embroider|sequin|zari/i;
 const lookKey = (o: SavedOutfit) => [o.look.top_id, o.look.bottom_id, o.look.layer_id, o.look.shoes_id].join("|");
 
 export function SavedTab({ garments, active, onWear }: { garments: Garment[]; active: boolean; onWear: (o: SavedOutfit) => void }) {
@@ -26,7 +25,10 @@ export function SavedTab({ garments, active, onWear }: { garments: Garment[]; ac
   const [studio, setStudio] = useState<string | null>(null);
   const byId = new Map(garments.map((g) => [g.id, g]));
 
-  useEffect(() => setFolders(loadFolders()), []);
+  // read again on every visit: the heart on Home files looks too
+  useEffect(() => {
+    if (active) setFolders(loadFolders());
+  }, [active]);
 
   useEffect(() => {
     if (!active) return;
@@ -66,19 +68,8 @@ export function SavedTab({ garments, active, onWear }: { garments: Garment[]; ac
   const takeOut = (f: FolderData, o: SavedOutfit) => (f.id === "fav" && o.saved && !f.add.includes(o.id) ? unsave(o) : toggle(f, o));
 
   const kept = outfits?.filter((o) => o.saved || o.worn_on) ?? [];
-  const dressy = (o: SavedOutfit) =>
-    [o.look.top_id, o.look.bottom_id, o.look.layer_id].some((id) => {
-      const g = id ? byId.get(id) : null;
-      return !!g && DRESSY.test(g.name);
-    });
-  const fills = (f: FolderData, o: SavedOutfit) => (f.id === "fav" ? o.saved : f.id === "festive" && dressy(o));
-  const holds = (f: FolderData, o: SavedOutfit) => f.add.includes(o.id) || (fills(f, o) && !f.drop.includes(o.id));
-  const inside = (f: FolderData) => kept.filter((o) => holds(f, o));
-  const toggle = (f: FolderData, o: SavedOutfit) => {
-    const has = holds(f, o);
-    const without = (l: string[]) => l.filter((i) => i !== o.id);
-    keep(folders.map((x) => (x.id === f.id ? { ...x, add: has ? without(x.add) : [...without(x.add), o.id], drop: has ? [...without(x.drop), o.id] : without(x.drop) } : x)));
-  };
+  const inside = (f: FolderData) => kept.filter((o) => holds(f, o, byId));
+  const toggle = (f: FolderData, o: SavedOutfit) => keep(file(folders, f.id, o.id, !holds(f, o, byId)));
   const shelf = folders.find((f) => f.id === open);
   const shelved = shelf ? inside(shelf) : [];
   const fmt = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -91,7 +82,7 @@ export function SavedTab({ garments, active, onWear }: { garments: Garment[]; ac
     );
 
   const create = () =>
-    setEditing({ isNew: true, folder: { id: `own-${Date.now()}`, name: "", color: "#f3b6c6", pattern: "gloss", stickers: [], strokes: [], add: [], drop: [] } });
+    setEditing({ isNew: true, folder: newFolder("", "#f3b6c6") });
 
   const round = "flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e6dfd4] bg-[#f7f4ef] shadow-[0_8px_14px_-10px_rgba(60,30,20,.5)]";
   return (
@@ -166,11 +157,11 @@ export function SavedTab({ garments, active, onWear }: { garments: Garment[]; ac
               );
             })}
           </ul>
-          {kept.some((o) => !holds(shelf, o)) && (
+          {kept.some((o) => !holds(shelf, o, byId)) && (
             <section className="mt-5">
               <h2 className="text-[14px] font-semibold">Add looks</h2>
               <ul className="mt-2 flex flex-wrap gap-3">
-                {kept.filter((o) => !holds(shelf, o)).map((o) => (
+                {kept.filter((o) => !holds(shelf, o, byId)).map((o) => (
                   <li key={o.id}>
                     <button onClick={() => toggle(shelf, o)} aria-label={`Add to ${shelf.name}: ${o.pick.opening_line}`} className="relative block h-28 w-20 overflow-hidden rounded-2xl bg-white shadow-sm">
                       {picture(o)}

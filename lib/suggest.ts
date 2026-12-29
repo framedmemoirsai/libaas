@@ -115,7 +115,7 @@ export function suggest(closet: Garment[], persona: Persona, brief: Brief, worn:
     : [];
   return {
     mode: "outfit_pick",
-    opening_line: said && !said.where ? "Here’s what I’d put on you." : d ? d.where[brief.where] : `A ${brief.mood.toLowerCase()} look for ${brief.where.toLowerCase()}.`,
+    opening_line: said && !said.where ? "Here’s what I’d choose for you." : d ? d.where[brief.where] : `A ${brief.mood.toLowerCase()} look for ${brief.where.toLowerCase()}.`,
     look,
     reasons,
     why_it_works: reasons.map((r) => r.text).join(" "),

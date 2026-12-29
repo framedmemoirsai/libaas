@@ -13,6 +13,8 @@ import { BrandIcon } from "./BrandIcons";
 import { WhyCard } from "./WhyCard";
 import { FigureStage } from "./stage/FigureStage";
 import { POSES } from "./stage/pose";
+import { PlaylistPicker } from "./PlaylistPicker";
+import { DEFAULT_FOLDERS, file, holds, loadFolders, newFolder, storeFolders, VIBES as FOLDER_LOOKS, type FolderData } from "@/lib/folders";
 import { LookDial, type CarouselLook } from "./LookDial";
 import type { StageSlot } from "./stage/layout";
 import { StylistPicker } from "./StylistPicker";
@@ -82,6 +84,9 @@ export function StyleTab({
   const [asked, setAsked] = useState(""); // what the person last told the stylist
   const [draft, setDraft] = useState(""); // the description being written
   const [pose, setPose] = useState(0); // how the mannequin stands
+  const [picking, setPicking] = useState(false); // the "which playlist?" popup
+  const [folders, setFolders] = useState<FolderData[]>(DEFAULT_FOLDERS);
+  const [toast, setToast] = useState("");
   // what you say adds to what you've already written or tapped
   const voice = useVoice((said) => ask([draft.trim(), said].filter(Boolean).join(", ")));
 
@@ -270,12 +275,60 @@ export function StyleTab({
     persistLook(next);
   }
 
-  async function toggleSave() {
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  /** The heart asks which playlist, whether or not the look is kept already. */
+  function openPlaylists() {
     if (!outfitId || !look) return;
-    const v = !saved;
+    setFolders(loadFolders());
+    setPicking(true);
+  }
+
+  function keepFolders(next: FolderData[]) {
+    setFolders(next);
+    storeFolders(next);
+  }
+
+  /** Keeps or lets go of the look on the figure, and says which id it is kept under. */
+  async function setKept(v: boolean) {
+    if (!look) return null;
     setSaved(v);
     const id = await stored();
     if (id) await persistLook(look, { saved: v }, id);
+    return id;
+  }
+
+  const inPlaylist = (f: FolderData) => saved && !!outfitId && !!look && holds(f, { id: outfitId, saved, look }, byId);
+
+  function removeSaved() {
+    setPicking(false);
+    keepFolders(folders.map((f) => ({ ...f, add: f.add.filter((i) => i !== outfitId) })));
+    void setKept(false);
+    setToast("Removed from saved");
+  }
+
+  async function choosePlaylist(f: FolderData) {
+    if (inPlaylist(f)) {
+      if (f.id === "fav") return removeSaved(); // Fav is every saved look
+      return keepFolders(file(folders, f.id, outfitId!, false));
+    }
+    setPicking(false);
+    const id = await setKept(true);
+    if (!id) return;
+    keepFolders(file(folders, f.id, id, true));
+    setToast(`Saved to ${f.name}`);
+  }
+
+  async function createPlaylist(name: string) {
+    setPicking(false);
+    const id = await setKept(true);
+    if (!id) return;
+    keepFolders([...folders, { ...newFolder(name, FOLDER_LOOKS[folders.length % FOLDER_LOOKS.length].color), add: [id] }]);
+    setToast(`Saved to ${name}`);
   }
 
   const first = firstName(persona.name);
@@ -321,10 +374,15 @@ export function StyleTab({
         <div className="studio-floor pointer-events-none absolute inset-x-0 -bottom-[270px] h-[350px]" aria-hidden />
         <FigureStage look={look} byId={byId} loading={loading} pose={pose} onSlot={(s) => (loading ? undefined : another(s))} />
 
+        {toast && (
+          <p role="status" className="glass reveal absolute left-1/2 top-3 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-4 py-1.5 text-[14px]">
+            {toast}
+          </p>
+        )}
         <button onClick={() => setPose((p) => (p + 1) % POSES.length)} aria-label={`Pose: ${POSES[pose].name}. Tap for the next one`} className={`${square} absolute right-5 top-[60px]`}>
           <Icon name="pose" size={23} />
         </button>
-        <button onClick={toggleSave} disabled={!outfitId} aria-label={saved ? "Remove from saved" : "Save this look"} aria-pressed={saved} className={`${square} absolute right-5 top-2`}>
+        <button onClick={openPlaylists} disabled={!outfitId} aria-label={saved ? "Saved. Change playlists" : "Save this look"} aria-pressed={saved} className={`${square} absolute right-5 top-2`}>
           <BrandIcon key={String(saved)} name="saved" size={23} on={saved} className={saved ? "pop text-[#e8494a]" : ""} />
         </button>
         {asked && pick && !loading && !error && (
@@ -369,6 +427,8 @@ export function StyleTab({
         )}
       </section>
 
+      {picking && <PlaylistPicker folders={folders} byId={byId} has={inPlaylist} saved={saved} onPick={choosePlaylist} onCreate={createPlaylist} onRemove={removeSaved} onClose={() => setPicking(false)} />}
+
       {pick && look && (
         <WhyCard
           open={open}
@@ -378,7 +438,7 @@ export function StyleTab({
           byline={offline || !pick.stylist ? `in ${first}’s style` : `${first}, AI stylist`}
           note={fallback ? (offline ? `Matched from ${first}’s style notes by the app.` : `${first} couldn’t be reached, so this is a safe pick from your clean clothes.`) : undefined}
           saved={saved}
-          onSave={toggleSave}
+          onSave={openPlaylists}
           onOpinion={() => {
             setOpen(false);
             setOpinion(true);

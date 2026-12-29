@@ -1,5 +1,7 @@
 // The folders on Saved: what they look like and which looks are in them.
 
+import type { Garment, Look } from "./types";
+
 export type Pattern = "gloss" | "envelope" | "sequins" | "gingham" | "stripes";
 export type StickerKind = "heart" | "star" | "sparkle" | "flower" | "bow" | "moon" | "sun" | "bolt" | "crown" | "gem" | "cloud" | "smile" | "cherry" | "butterfly" | "tape" | "pearls" | "disco" | "daisy";
 
@@ -42,6 +44,26 @@ export const DEFAULT_FOLDERS: FolderData[] = [
   plain("moody", "Moody", "#6b7185"),
 ];
 export const isDefault = (id: string) => DEFAULT_FOLDERS.some((f) => f.id === id);
+export const newFolder = (name: string, color: string): FolderData => plain(`own-${Date.now()}`, name, color);
+
+const DRESSY = /gown|lehenga|saree|sari|sherwani|anarkali|kurta|kurti|embroider|sequin|zari/i;
+
+/** Whether a kept look is in a folder. Fav and Festive also fill themselves. */
+export function holds(f: FolderData, o: { id: string; saved: boolean; look: Look }, byId: Map<string, Garment>) {
+  const dressy = () =>
+    [o.look.top_id, o.look.bottom_id, o.look.layer_id].some((id) => {
+      const g = id ? byId.get(id) : null;
+      return !!g && DRESSY.test(g.name);
+    });
+  const fills = f.id === "fav" ? o.saved : f.id === "festive" && dressy();
+  return f.add.includes(o.id) || (fills && !f.drop.includes(o.id));
+}
+
+/** The folders with a look put into one of them, or taken out of it. */
+export function file(folders: FolderData[], folderId: string, lookId: string, on: boolean): FolderData[] {
+  const without = (list: string[]) => list.filter((i) => i !== lookId);
+  return folders.map((f) => (f.id === folderId ? { ...f, add: on ? [...without(f.add), lookId] : without(f.add), drop: on ? without(f.drop) : [...without(f.drop), lookId] } : f));
+}
 
 const KEY = "cs_folders_v3"; // v3: plain starting colours. Older folders are carried over below.
 

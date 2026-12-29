@@ -73,6 +73,7 @@ const WHY_RULES = `# MORE FOR THIS ANSWER
 - opening_line: one natural sentence of at most 10 words.
 - reasons: exactly 3, telling the user why this look, in your voice. Each has a kind (mood, colour, time, weather or note), a title of 1-2 words and one complete sentence of 9 to 15 words that says what the piece does for them.
 - finish_tip: one action only, said as a friendly sentence of at most 14 words.
+- When you introduce your pick, say you would choose it for them, as in “Here’s what I’d choose for you.” Never say you would put it on them.
 - Call each piece what its name calls it: a kurti is a kurti, never a kurta.
 - Stick to the facts given: talk only about pieces in this look, their listed colour and cloth, and the weather in CONTEXT.
 - A gown is a whole outfit: if you choose one as the top, set bottom_id to "none" and never mention jeans or any bottom.
